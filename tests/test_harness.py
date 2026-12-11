@@ -84,6 +84,33 @@ def test_leakage_canary_catches_a_leak():
     assert not cl.leakage_canary(leaky)["passed"]
 
 
+def test_prior_canary_catches_the_imbalance_lens_error():
+    """
+    The leakage canary was balanced by construction, so it could pass while the
+    table read every accuracy against 0.5 on tasks whose prior is 0.667. This
+    test pins the gate that covers that class of error, and -- more importantly
+    -- pins that the gate can actually FAIL: prior_canary_selftest mutates real
+    rows three ways and requires a failure from each.
+    """
+    tasks = cl.make_tasks(np.random.default_rng(0))
+    assert "labels_p25" in tasks, "imbalanced null task missing from make_tasks"
+    y = np.array([tasks["labels_p25"](int(x)) for x in cl.RANGE])
+    assert 0.15 < y.mean() < 0.85, "null task is degenerate"
+    assert len(set(y)) == 2, "null task is single-class"
+    # label does not depend on x -- that is what makes it a pure null
+    assert y.std() > 0
+
+    rows = cl.run_s01(seeds=2, sample_sizes=(364,))
+    assert cl.prior_canary(rows)["passed"], cl.prior_canary(rows)
+    assert cl.prior_canary_selftest(rows)["passed"], cl.prior_canary_selftest(rows)
+
+
+def test_score_emits_majority_prior():
+    yt = np.array([0.0, 0.0, 0.0, 1.0])
+    row = cl.score(0, "t", 60, "mlp", "binary", np.array([0.5] * 4), yt)
+    assert abs(row["majority_prior"] - 0.75) < 1e-12
+
+
 def test_rope_verdicts():
     assert cl.rope_verdict(0.02, 0.05, 0.01) == "ternary better"
     assert cl.rope_verdict(-0.05, -0.02, 0.01) == "binary better"

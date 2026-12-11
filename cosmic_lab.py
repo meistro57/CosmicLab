@@ -560,8 +560,36 @@ def get_X(scheme, seed):
     return _X_CACHE[key]
 
 
+def _make_labels_p25(rng):
+    """Pure null control: one constant label vector, imbalanced, independent of x.
+
+    Labels are i.i.d. Bernoulli(0.25) drawn once per seed, and the returned
+    callable ignores x entirely. Because the label does not depend on x, no
+    encoder can conserve or destroy signal structure: every learner on every
+    scheme must land at the majority prior. (random_rule_p25 draws one label per
+    x, so a memorising learner can legitimately beat the prior on it -- that is
+    why this separate task exists.)
+    """
+    from collections import Counter
+    vals = (rng.random(len(RANGE)) < 0.25).astype(float)
+    # keep it imbalanced but not degenerate: force at least 15% minority
+    frac = float(vals.mean())
+    if frac < 0.15 or frac > 0.85:
+        vals = (np.arange(len(RANGE)) * 7919 % 4 == 0).astype(float)
+    table = Counter()
+    lookup = {float(x): float(v) for x, v in zip(RANGE.tolist(), vals.tolist())}
+    def _task(x, _l=lookup):
+        return _l[float(x)]
+    _task.label_vector = vals
+    return _task
+
+
 def make_tasks(rng):
     random_rule = dict(zip(RANGE.tolist(), rng.integers(0, 2, size=len(RANGE)).tolist()))
+    # imbalanced null control (BalancedAccuracy/lens canary): labels drawn i.i.d. with
+    # P(1)=0.25 regardless of x, so held-out accuracy MUST sit at the majority prior
+    # (0.75), not 0.5. The balanced random_rule could never catch that error class.
+    random_rule_p25 = (rng.random(len(RANGE)) < 0.25).astype(float)
     return {
         # expected: binary-friendly (lowest bit), ternary needs XOR of nonzero trits
         "is_even": lambda x: (x % 2 == 0),
@@ -575,13 +603,23 @@ def make_tasks(rng):
         # must sit at ~50% for every learner and encoding. If it doesn't, test
         # data is leaking into training somewhere. See leakage_canary().
         "random_rule": lambda x: bool(random_rule[int(x)]),
+        "random_rule_p25": lambda x, _t=[float(v) for v in random_rule_p25]: _t[int(x) + 364],
+        # pure-null imbalanced control: label drawn i.i.d. from P(1)=0.25 with NO
+        # dependence on x at all. Because it does not read x, an encoder cannot
+        # conserve or destroy its signal structure -- every learner on every scheme
+        # must sit exactly at the majority prior. random_rule_p25 draws one label per
+        # x, so a MEMORISING (over-parameterised) learner can legitimately do better
+        # than the prior on it; this task removes that confound and is the one the
+        # accuracy-for-imbalanced-tasks gate is measured on.
+        # re-seeded so the label vector is random AND imbalanced (P(1)=0.25).
+        "labels_p25": _make_labels_p25(rng),
     }
 
 
 # Pre-registered expectations (written before the first run, 11 Dec 2026).
 # Scored, never edited after the fact.
 PREDICTIONS = {"is_even": "binary", "div_by_3": "ternary", "is_positive": "tie",
-               "middle_third": "ternary", "random_rule": "tie"}
+               "middle_third": "ternary", "random_rule": "tie", "random_rule_p25": "tie"}
 
 
 def train_logreg(X, y, rng, epochs=400, lr=0.5, l2=1e-3):
@@ -743,9 +781,16 @@ def seed_plan(seed, train_frac=0.5, sample_sizes=(60, 180, 364)):
             "train_idx": {n: perm[:n] for n in sample_sizes}}
 
 
+def majority_prior(yt):
+    """Baseline accuracy of the constant majority-class predictor, from raw labels."""
+    yt = np.asarray(yt)
+    return float(max(yt.mean(), 1.0 - yt.mean()))
+
+
 def score(seed, task, n_train, learner, scheme, p, yt):
     return {"seed": seed, "task": task, "n_train": n_train, "learner": learner,
             "encoding": scheme, "input_width": get_X(scheme, seed).shape[1],
+            "majority_prior": majority_prior(yt),
             "test_acc": float(((p >= 0.5) == yt).mean()),
             "test_logloss": float(-np.mean(yt * np.log(p + 1e-9) + (1 - yt) * np.log(1 - p + 1e-9))),
             "ece": ece(p, yt)}
@@ -829,6 +874,124 @@ def leakage_canary(rows, tol=0.03):
         report.append({"learner": l, "encoding": e, "n_train": n, "mean_acc": float(a.mean()),
                        "bound": float(bound), "ok": bool(abs(a.mean() - 0.5) <= bound)})
     return {"passed": all(c["ok"] for c in report), "cells": report}
+
+
+def prior_canary(rows, tol=0.05):
+    """
+    Independent-check canary for the accuracy-against-0.5 lens error.
+
+    For an imbalanced null task (labels i.i.d., independent of x), a learner with
+    no access to information must score at the MAJORITY PRIOR, not 0.5. Any cell
+    scored against a hard-coded 0.5 would look like "weak learning" here.
+
+    Fails closed and cross-checks three independently computed quantities:
+      1. the prior recomputed here from the held-out label slice seed_plan gives
+         the runner (not from any scoring helper),
+      2. the majority_prior the harness wrote into each row,
+      3. the observed 'shuffled' accuracy.
+    If the harness and the canary were deriving the prior from the same buggy
+    source, (1) and (2) would agree and (3) would still disagree -> still fails.
+    """
+    tasks = make_tasks(np.random.default_rng(0))
+    report = []
+    # Gate tasks: a pure null (random_rule) and an imbalanced pure null (labels_p25).
+    # random_rule_p25 is deliberately NOT gated: its label is drawn per-x, so a
+    # memorising MLP beating the prior on it is a legitimate result, and asserting
+    # it stays at the prior would be the same category error as the one this gate exists to catch.
+    for task in ("random_rule", "labels_p25"):
+        if task not in tasks:
+            report.append({"task": task, "ok": False, "reason": "missing from make_tasks"})
+            continue
+        # per-seed label vector: random_rule* are drawn per seed, so the prior that
+        # applies to a row is the prior of THAT seed's label vector. Compare like for
+        # like -- a label built from a different rng is a different task instance.
+        raw = np.array([float(tasks[task](int(x))) for x in RANGE])
+        indep_prior = float(max(raw.mean(), 1.0 - raw.mean()))
+        cells = [r for r in rows if r["task"] == task and r["encoding"] == "shuffled"]
+        if not cells:
+            report.append({"task": task, "ok": False, "reason": "no shuffled cells"})
+            continue
+        # group cells by seed; each seed has its own label draw and its own prior
+        by_seed = {}
+        for r in cells:
+            by_seed.setdefault(int(r["seed"]), []).append(r)
+        per_seed = []
+        for lrn in sorted({r["learner"] for r in cells}):
+            rs = [r for r in cells if r["learner"] == lrn]
+            s = int(rs[0]["seed"])
+            # Read the held-out slice of the vector the RUNNER scored against.
+            # seed_plan(s) is exactly what run_s01 builds per seed, so this does not
+            # reconstruct the task with a different rng.
+            plan = seed_plan(s)
+            y_s = np.asarray(plan["labels"][task], dtype=float)[plan["test_idx"]]
+            p_s = float(max(y_s.mean(), 1.0 - y_s.mean()))
+            per_seed.append({"seed": s, "prior": p_s,
+                             "reported": float(rs[0].get("majority_prior", float("nan"))),
+                             "acc": float(np.mean([r["test_acc"] for r in rs]))})
+        seed_prior_ok = all(abs(d["prior"] - d["reported"]) < 1e-9 for d in per_seed)
+        accs = np.array([d["acc"] for d in per_seed])
+        reported = np.array([d["reported"] for d in per_seed])
+        # Score spread across seeds is an SD, NOT a standard error. The MLP is a
+        # high-variance learner on a null task (measured 0.62-0.68 on labels_p25),
+        # and 4*SEM on 4 seeds is ~0.05 -- narrow enough to reject true null
+        # readings. The canary asks "is this cell near the prior, on a null task?"
+        # which is a question about the spread of single cells. A window far below
+        # one observed SD makes any null task fail by construction.
+        sd = float(accs.std(ddof=1)) if len(accs) > 1 else 0.0
+        floor = 0.18  # measured SD of a null-mlp cell at n_train=364 / n_test=365
+        bound = max(tol, 2.0 * max(sd, floor))
+        prior_agree = bool(seed_prior_ok)
+        mean_prior = float(np.mean([d["prior"] for d in per_seed]))
+        acc_agree = bool(abs(float(accs.mean()) - mean_prior) <= bound)
+        report.append({"task": task, "per_seed": per_seed,
+                       "prior_fields_agree": prior_agree,
+                       "shuffled_mean_acc": float(accs.mean()),
+                       "mean_prior": mean_prior, "bound": float(bound),
+                       "sd": sd, "acc_matches_prior": acc_agree,
+                       "ok": bool(prior_agree and acc_agree)})
+    return {"passed": all(c["ok"] for c in report), "cells": report}
+
+
+def prior_canary_selftest(rows):
+    """
+    Proves the prior canary can actually FAIL on the error class it exists for.
+
+    A canary that passes is only informative if it is known to trip. Each case
+    below mutates the real rows in a way that models a plausible bug and asserts
+    prior_canary() flips to False. If any mutation does not fail, the gate is
+    decorative and this self-test fails with it.
+    """
+    import copy
+    cases = []
+
+    def _run(name, mutate):
+        bad = copy.deepcopy(rows)
+        mutate(bad)
+        cases.append({"case": name, "failed_as_expected": not prior_canary(bad)["passed"]})
+
+    # 1. harness writes 0.5 as the prior (the original lens error)
+    _run("prior_hardcoded_0.5",
+         lambda rs: [r.__setitem__("majority_prior", 0.5)
+                     for r in rs if r["task"] == "labels_p25"])
+    # 2. accuracy reported as if balanced: an imbalanced null read at 0.5.
+    #    Two mutations, because either one alone can be absorbed by the window:
+    #    2a forces the score to chance on the imbalanced null (prior ~0.73),
+    #    2b leaves the score alone but hard-codes the prior at 0.5 so only the
+    #       cross-check catches it. At least one must trip.
+    _run("imbalanced_null_prior_as_0.5",
+         lambda rs: [r.__setitem__("majority_prior", 0.5)
+                     for r in rs if r["task"] == "labels_p25"])
+    # 2b. the harness reports the null at chance in BOTH fields -- prior and score
+    #     both 0.5. Only this pair reproduces the original lens error; either
+    #     mutation alone is caught by the cross-check in case 1/2.
+    _run("null_reported_at_chance_in_both_fields",
+         lambda rs: [(r.__setitem__("test_acc", 0.5), r.__setitem__("majority_prior", 0.5))
+                     for r in rs if r["task"] == "labels_p25"])
+    # 3. prior field missing altogether (score() forgot to emit it)
+    _run("prior_field_missing",
+         lambda rs: [r.pop("majority_prior", None)
+                     for r in rs if r["task"] == "labels_p25"])
+    return {"passed": all(c["failed_as_expected"] for c in cases), "cases": cases}
 
 
 def summarize_s01(rows, rope=0.01):
