@@ -1,10 +1,32 @@
+<p align="center">
+  <img src="assets/cosmiclab-logo.svg" alt="CosmicLab — an observer within orbital rings" width="900">
+</p>
+
+<p align="center">
+  <a href="https://meistro57.github.io/CosmicLab/"><img src="https://img.shields.io/badge/Live_lab-Explore_results-087f8c?style=flat-square" alt="Live lab"></a>
+  <img src="https://img.shields.io/badge/Python-NumPy-3776AB?style=flat-square" alt="Python and NumPy">
+  <img src="https://img.shields.io/badge/Research-Experimental-d97706?style=flat-square" alt="Experimental research">
+</p>
+
 # CosmicLab
 
-**Cosmic Machine Laboratory**: experiments on what an observer embedded inside a system can and can't find out about it.
+**Cosmic Machine Laboratory** is an experimental research project exploring what an observer embedded inside a system can and cannot discover about it.
 
 > How can an intelligence distinguish limitations of reality from limitations of its own means of investigating reality?
 
-Live results: **https://meistro57.github.io/CosmicLab/**
+**[Open the live laboratory dashboard](https://meistro57.github.io/CosmicLab/)** · [Experiments](#experiments) · [Run it](#run-it) · [Scope](#scope)
+
+## From philosophy to experiments
+
+CosmicLab began with a simple question: what if the architecture of an observer shapes what it can know? Rather than relying solely on recorded human thought, we construct controlled environments, compare competing representations and measure the results against known ground truth.
+
+The laboratory separates limits of observation from failures of inference. It also examines whether different encodings make the same underlying information easier or harder to learn.
+
+| Research lane | Question | Status |
+|---|---|---|
+| E01 · Embedded Observer | Can an observer distinguish competing hidden worlds? | Implemented |
+| S01 · Project Setun | Does binary or balanced ternary encoding change learning performance? | Implemented |
+| S02 · Hybrid representations | Can multiple encodings improve discovery under matched resource budgets? | Proposed |
 
 ## The idea
 
@@ -52,6 +74,14 @@ python3 -m http.server 8000
 ```
 
 Browsers won't let a page opened by double-click read neighbouring files. If you open it that way, drag the four result files onto the page. Use `?dir=some/other/folder/` to point it at another run. The **Integrity** section recomputes `summary.json` from the raw CSVs and flags any mismatch.
+
+## Research principles
+
+- Preserve raw results, seeds and experimental conditions.
+- Compare against positive and null controls.
+- Distinguish information accessibility from inference accuracy.
+- Report negative results and alternative explanations.
+- Treat proposed experiments as proposals until implemented and tested.
 
 ## Scope
 
