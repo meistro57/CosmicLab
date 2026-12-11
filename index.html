@@ -63,6 +63,35 @@ h1 em,h2 em{font-weight:400;font-style:italic;color:var(--honey)}
 blockquote{margin:24px 0;max-width:720px;padding:14px 20px;border-left:2px solid var(--violet);background:linear-gradient(90deg,rgba(155,123,234,.12),rgba(155,123,234,.03));
   font-family:var(--serif);font-style:italic;font-size:17px;line-height:1.5;color:var(--wax)}
 blockquote small{display:block;margin-top:6px;font:12px var(--mono);font-style:normal;color:var(--muted)}
+
+/* version badge + changelog */
+.verbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:0 0 18px}
+.verpill{display:inline-flex;align-items:center;gap:7px;font:600 11.5px var(--mono);letter-spacing:.06em;
+  padding:6px 12px;border-radius:999px;text-decoration:none;color:var(--honey-2);
+  border:1px solid rgba(242,169,59,.5);background:rgba(242,169,59,.10);transition:.18s}
+.verpill:hover{background:rgba(242,169,59,.22);border-color:var(--honey)}
+.verpill .tdot{width:6px;height:6px;border-radius:50%;background:var(--honey);flex:none}
+.verpill.ghostlink{color:var(--violet-2);border-color:rgba(155,123,234,.5);background:rgba(155,123,234,.10)}
+.verpill.ghostlink:hover{background:rgba(155,123,234,.22);border-color:var(--violet)}
+.verbar details{margin:0}
+.verbar details>summary{list-style:none;cursor:pointer;font:600 11.5px var(--mono);letter-spacing:.06em;
+  padding:6px 12px;border-radius:999px;color:var(--muted);border:1px solid var(--line);background:var(--surface);transition:.18s}
+.verbar details>summary::-webkit-details-marker{display:none}
+.verbar details>summary:hover{color:var(--wax);border-color:var(--line-hi);background:var(--surface-hi)}
+.cl{position:absolute;z-index:40;left:0;right:0;margin-top:10px;max-width:720px;max-height:60vh;overflow:auto;
+  padding:20px 22px;border-radius:16px;border:1px solid var(--line-hi);background:#191009;
+  box-shadow:0 24px 60px rgba(0,0,0,.6)}
+.verbar details{position:relative}
+.cl h4{margin:0 0 4px;font:700 15px var(--serif);color:var(--wax)}
+.cl .clver{font:600 12px var(--mono);color:var(--honey);letter-spacing:.05em}
+.cl ul{margin:6px 0 16px;padding-left:18px}
+.cl li{color:var(--muted);font-size:13px;margin:4px 0}
+.cl li b,.cl code{color:var(--wax);font-size:12.5px}
+.cl code{font-family:var(--mono);background:rgba(242,169,59,.09);padding:1px 5px;border-radius:4px}
+.cl a{color:var(--honey-2)}
+.cl .clhint{font-size:12px;color:var(--muted);margin:0 0 16px;padding-bottom:12px;border-bottom:1px solid var(--line)}
+@media(max-width:780px){.cl{max-height:70vh}}
+
 .live{display:flex;flex-wrap:wrap;gap:12px;align-items:center;font:12px var(--mono);color:var(--muted);border:1px solid var(--line);
   border-radius:10px;padding:9px 14px;background:rgba(18,12,7,.6);margin:6px 0 14px}
 .live b{color:var(--wax)}
@@ -174,6 +203,43 @@ footer{margin-top:80px;padding-top:24px;border-top:1px solid var(--line);font:11
 <main><div class="inner">
 
 <section class="hero" id="overview">
+  <div class="verbar">
+    <a class="verpill" id="verPill" href="https://github.com/meistro57/CosmicLab/tags" title="Tags and releases on GitHub"><span class="tdot"></span><span id="verText">v1.2.0</span></a>
+    <details id="clWrap"><summary>Changelog</summary>
+      <div class="cl" id="clBody">
+        <div class="clhint">Latest release: <b>v1.2.0</b> · <a href="https://github.com/meistro57/CosmicLab/blob/main/CHANGELOG.md" target="_blank" rel="noopener">full CHANGELOG.md ↗</a></div>
+        <div class="clver">1.2.0 — GPU support, measured honestly</div>
+        <h4>Added</h4>
+        <ul>
+          <li><code>--device cuda</code> batches every seed in a cell into one tensor. Numerically identical to the CPU path (max diff 2.2e-16); GPU and CPU summaries agree on all 30 S01 cells.</li>
+          <li>Measured speed-up on an RTX A5000: about <b>1.1×</b>. The workload is launch-bound, not math-bound, so the gain is modest and reported as such.</li>
+          <li><code>summary.json</code> gains a <code>device</code> block (backend, device name, measured wall time) so performance claims can be checked.</li>
+          <li><code>requirements.txt</code> and <code>requirements_GPU.txt</code>.</li>
+        </ul>
+        <div class="clver">1.1.0 — verifier fix and equal-width control</div>
+        <h4>Fixed</h4>
+        <ul>
+          <li>The equivalence verifier was only given the policy's allowed actions, so a passive agent could "prove" unequal worlds equivalent by never reaching the difference. It now sees the full action set.</li>
+        </ul>
+        <h4>Added</h4>
+        <ul>
+          <li>Fourth outcome <code>ACCESS_LIMITED</code>: the worlds really differ, but the agent cannot act to show it.</li>
+          <li><code>ternary_padded</code> equal-width control, separating "ternary is better" from "ternary had a narrower input".</li>
+        </ul>
+        <h4>Changed</h4>
+        <ul>
+          <li>Results regenerated at 100 seeds: E01 4,800 rows, S01 9,000 rows.</li>
+        </ul>
+        <div class="clver">1.0.0 — first published results</div>
+        <ul>
+          <li>E01 embedded-observer and S01 Project Setun experiments with an exact oracle.</li>
+          <li>100-seed results with CSV provenance, and a static results dashboard.</li>
+        </ul>
+      </div>
+    </details>
+    <a class="verpill ghostlink" href="https://github.com/meistro57/CosmicLab/issues" target="_blank" rel="noopener">Issues ↗</a>
+    <a class="verpill ghostlink" href="https://github.com/meistro57/CosmicLab" target="_blank" rel="noopener">Source ↗</a>
+  </div>
   <div class="eyebrow">Cosmic Machine · Live Lab Results</div>
   <h1>Cosmic<br><em>Machine Lab.</em></h1>
   <p class="lead">Simulated worlds with an answer key the investigator never sees, so every failure can be pinned to its source:
@@ -647,6 +713,35 @@ function renderMD(){
   }
   flush();$("md").innerHTML=h;
 }
+
+/* ================= version badge ================= */
+/* Ask GitHub for the latest tag. If that fails (offline, rate limit, or the
+   repo has no tags yet) the hard-coded text stays, so the header is never
+   blank -- it just falls back to a literal string. */
+(function initVersion(){
+  const REPO="https://github.com/meistro57/CosmicLab";
+  const API="https://api.github.com/repos/meistro57/CosmicLab/tags";
+  const pill=$("verPill"), txt=$("verText");
+  if(!pill||!txt)return;
+  /* Link to /releases/tag/NAME only when that tag really names a release;
+     otherwise fall back to the tag list, which always exists and never 404s.
+     The header must never point at a URL that does not resolve. */
+  fetch(API,{cache:"no-store"}).then(r=>r.ok?r.json():Promise.reject(r.status))
+    .then(tags=>{
+      if(!Array.isArray(tags)||!tags.length)return;
+      const t=tags.map(x=>x.name).filter(n=>/^v\d+\.\d+\.\d+$/.test(n))[0];
+      if(!t)return;
+      txt.textContent=t;
+      pill.href=REPO+"/releases/tag/"+encodeURIComponent(t);
+      pill.title="Release "+t+" on GitHub";
+    })
+    .catch(()=>{
+      /* Unknown state: leave the version text alone but make sure the link
+         resolves. The tags page exists for every repo, release or not. */
+      pill.href=REPO+"/tags";
+      pill.title="Tags and releases on GitHub";
+    });
+})();
 
 /* ================= nav highlight ================= */
 const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){document.querySelectorAll("#nav a").forEach(a=>a.classList.toggle("on",a.getAttribute("href")==="#"+e.target.id));}}),{rootMargin:"-40% 0px -55% 0px"});
