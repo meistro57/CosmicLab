@@ -1,0 +1,38 @@
+# CosmicLab — dependencies
+#
+# The CPU path needs numpy and nothing else.
+#   pip install -r requirements.txt
+
+numpy>=1.24
+
+# ---------------------------------------------------------------------------
+# Optional GPU support (--device cuda)
+# ---------------------------------------------------------------------------
+# CuPy is listed as a comment because the correct wheel depends on your CUDA
+# version, and installing the wrong one is a confusing failure. Pick the line
+# that matches the runtime you already have:
+#
+#   CUDA 12.x  ->  pip install 'cupy-cuda12x[ctk]'
+#   CUDA 11.x  ->  pip install 'cupy-cuda11x[ctk]'
+#
+# The [ctk] extra is not optional in practice. A machine with only the NVIDIA
+# *driver* installed (no CUDA toolkit) has libcuda.so but not cuBLAS and not the
+# runtime headers. CuPy then fails at the first matmul with "No such file:
+# libcublasLt.so.12", or fails to JIT with "Failed to find CUDA headers".
+# [ctk] pulls those in as wheels so no system toolkit is required. If you do
+# have a toolkit and want to use it: CUDA_PATH=/usr/local/cuda12.x.
+#
+# Verify before trusting it:
+#   python -c "import cupy as cp; print(cp.cuda.runtime.getDeviceCount())"
+#   python -c "import cupy as cp; a=cp.ones((64,64)); print((a@a).sum())"
+#
+# Then run:
+#   python cosmic_lab.py --device cuda
+#
+# Honest expectation, measured on an RTX A5000: the speedup is modest. Each
+# individual fit in this experiment takes tens of microseconds, so a single
+# fit launched on the GPU would be slower than on the CPU. The batched path
+# stacks every seed into one tensor to give the GPU real work per launch, and
+# that is where the gain comes from. If CuPy is absent, --device cuda exits
+# with a clear message rather than silently falling back to CPU.
+#cupy-cuda12x

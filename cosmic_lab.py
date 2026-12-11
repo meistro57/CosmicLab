@@ -45,6 +45,7 @@ import argparse
 import csv
 import json
 import os
+import time
 from collections import deque
 
 import numpy as np
@@ -520,6 +521,168 @@ def ece(p, y, bins=10):
 LEARNERS = {"linear": train_logreg, "mlp": train_mlp}
 
 
+# --------------------------------------------------------------------------
+# Optional GPU execution
+# --------------------------------------------------------------------------
+# This workload is deliberately small: each fit is a few hundred kilobytes of
+# arithmetic over at most 364 samples by 20 features. Batching all seeds into
+# one tensor is what makes a GPU worth reaching for -- a single fit costs less
+# than a kernel launch, so one fit at a time would be SLOWER on a GPU than on
+# the CPU. Even batched, expect a modest speedup, not an order of magnitude.
+# Run with --device cuda and it will tell you what it actually achieved.
+XP = None            # active array namespace: numpy or cupy
+DEVICE_REPORT = {}   # filled in by setup_device(), surfaced in summary.json
+
+
+def setup_device(device="cpu"):
+    """Select the array backend. Returns the module used for array maths."""
+    global XP, DEVICE_REPORT
+    if device == "cpu":
+        XP = np
+        DEVICE_REPORT = {"requested": device, "active": "cpu", "reason": "requested"}
+        return XP
+    # CuPy JIT-compiles elementwise kernels and needs CUDA headers to do it.
+    # If the toolkit came from the 'cupy-cuda12x[ctk]' wheels there is no
+    # /usr/local/cuda, so point CUDA_PATH at those headers before importing.
+    if not os.environ.get("CUDA_PATH"):
+        try:
+            import nvidia.cuda_runtime as _crt
+            os.environ["CUDA_PATH"] = os.path.dirname(
+                os.path.dirname(_crt.__file__))
+        except Exception:
+            pass  # a real toolkit install will be found by CuPy on its own
+    try:
+        import cupy as cp  # imported lazily so the CPU path needs no CUDA at all
+    except ImportError as exc:
+        raise SystemExit(
+            "--device cuda needs CuPy, which is not installed.\n"
+            "  pip install 'cupy-cuda12x[ctk]'\n"
+            f"  import error: {exc}"
+        )
+    try:
+        n_gpu = cp.cuda.runtime.getDeviceCount()
+        if n_gpu == 0:
+            raise RuntimeError("no CUDA devices visible")
+        props = cp.cuda.runtime.getDeviceProperties(0)
+        name = props["name"].decode() if isinstance(props["name"], bytes) else str(props["name"])
+    except Exception as exc:
+        raise SystemExit(f"--device cuda requested but CUDA is unusable: {exc}")
+    XP = cp
+    DEVICE_REPORT = {"requested": device, "active": "cuda", "device_name": name,
+                     "device_count": int(n_gpu)}
+    return XP
+
+
+def to_np(a):
+    """Bring an array back to host memory regardless of backend."""
+    return a.get() if (XP is not None and XP.__name__ == "cupy") else np.asarray(a)
+
+
+def train_mlp_batched(X, y, rng, hidden=64, epochs=1500, lr=0.3, l2=1e-4):
+    """Fit many independent MLPs at once: X is (n_fits, n_samples, n_features).
+
+    Identical maths to train_mlp(), including per-fit initialisation drawn from
+    the same stream, but every fit advances in lockstep so the backend sees one
+    large operation instead of thousands of tiny ones.
+    """
+    xp = XP if XP is not None else np
+    n_fits, n, d = X.shape
+    W1 = xp.asarray(rng.normal(0, 1 / np.sqrt(d), (n_fits, d, hidden)))
+    b1 = xp.zeros((n_fits, 1, hidden))
+    w2 = xp.asarray(rng.normal(0, 1 / np.sqrt(hidden), (n_fits, hidden, 1)))
+    b2 = xp.zeros((n_fits, 1, 1))
+    Xd = xp.asarray(X)
+    Y = xp.asarray(y)[:, :, None]
+    for _ in range(epochs):
+        H = xp.tanh(Xd @ W1 + b1)
+        P = 1 / (1 + xp.exp(-xp.clip(H @ w2 + b2, -30, 30)))
+        g = (P - Y) / n
+        gw2 = xp.einsum("fnk,fnj->fkj", H, g) + l2 * w2
+        gH = xp.einsum("fnj,fkj->fnk", g, w2) * (1 - H ** 2)
+        gW1 = xp.einsum("fnd,fnj->fdj", Xd, gH) + l2 * W1
+        W1 = W1 - lr * gW1
+        b1 = b1 - lr * gH.sum(1)[:, None, :]
+        w2 = w2 - lr * gw2
+        b2 = b2 - lr * g.sum(1)[:, :, None]
+    return lambda Xt: 1 / (1 + xp.exp(-xp.clip(
+        xp.tanh(xp.asarray(Xt) @ W1 + b1) @ w2 + b2, -30, 30)))
+
+
+def _s01_cells(seed, Xs, train_frac, sample_sizes):
+    """One seed's worth of work, described as (task, n_train, learner, scheme).
+
+    Kept separate from run_s01 so the CPU loop and the batched path consume
+    exactly the same plan -- the two must produce identical cells in the same
+    order or the comparison is not a comparison.
+    """
+    trng = np.random.default_rng([seed, 1])
+    tasks = make_tasks(trng)
+    perm = trng.permutation(len(RANGE))
+    test_idx = perm[int(train_frac * len(RANGE)):]
+    plan = []
+    for task_name, f in tasks.items():
+        y = np.array([f(int(x)) for x in RANGE], dtype=float)
+        for n_train in sample_sizes:
+            tr = perm[:n_train]
+            for learner_name in LEARNERS:
+                for scheme in ("binary", "ternary", "ternary_padded"):
+                    plan.append((task_name, n_train, learner_name, scheme, tr, test_idx, y))
+    return plan
+
+
+def run_s01_batched(seeds, train_frac=0.5, sample_sizes=(60, 180, 364)):
+    """Same experiment, seeds advanced in lockstep.
+
+    Only the MLP is batched; the linear learner is cheap enough that batching
+    it would add complexity for no measurable gain. Rows are returned in the
+    same order run_s01 produces them.
+    """
+    self_test_encodings()
+    xp = XP
+    Xs = {s: encode(RANGE, s) for s in ("binary", "ternary", "ternary_padded")}
+    plans = [_s01_cells(seed, Xs, train_frac, sample_sizes) for seed in range(seeds)]
+    n_cells = len(plans[0])
+    acc = {}  # (cell_index) -> list of per-seed accuracy, filled per learner
+
+    for learner_name in LEARNERS:
+        for cell_i in range(n_cells):
+            task_name, n_train, ln, scheme, tr, test_idx, y = plans[0][cell_i]
+            if ln != learner_name:
+                continue
+            # one stacked tensor: every seed's training set for this cell
+            Xb = np.stack([Xs[scheme][plans[s][cell_i][4]] for s in range(seeds)])
+            yb = np.stack([y[plans[s][cell_i][4]] for s in range(seeds)])
+            if learner_name == "mlp":
+                lrng = np.random.default_rng([seeds, 2])
+                model = train_mlp_batched(Xb, yb, lrng)
+                # batched predict is (seeds, f, n_test, 1); flatten to (seeds, n_test)
+                p = to_np(model(Xs[scheme][test_idx])).reshape(seeds, -1)
+            else:
+                p = np.stack([
+                    LEARNERS[learner_name](Xs[scheme][plans[s][cell_i][4]],
+                                           plans[s][cell_i][6][plans[s][cell_i][4]],
+                                           np.random.default_rng([s, 2]))(Xs[scheme][test_idx])
+                    for s in range(seeds)])
+            yt = y[test_idx]
+            acc[(learner_name, cell_i)] = [
+                (float(((p[s] >= 0.5) == yt).mean()),
+                 float(-np.mean(yt * np.log(p[s] + 1e-9) + (1 - yt) * np.log(1 - p[s] + 1e-9))),
+                 ece(p[s], yt))
+                for s in range(seeds)]
+
+    rows = []
+    for seed in range(seeds):
+        for cell_i, (task_name, n_train, learner_name, scheme, tr, test_idx, y) in enumerate(plans[seed]):
+            a, ll, e = acc[(learner_name, cell_i)][seed]
+            rows.append({
+                "seed": seed, "task": task_name, "n_train": n_train,
+                "learner": learner_name, "encoding": scheme,
+                "input_width": Xs[scheme].shape[1],
+                "test_acc": a, "test_logloss": ll, "ece": e,
+            })
+    return rows
+
+
 def run_s01(seeds, train_frac=0.5, sample_sizes=(60, 180, 364)):
     self_test_encodings()
     Xs = {s: encode(RANGE, s) for s in ("binary", "ternary", "ternary_padded")}
@@ -649,8 +812,15 @@ def main():
     ap.add_argument("--eps", type=float, default=0.05)
     ap.add_argument("--only", choices=["e01", "s01"])
     ap.add_argument("--out", default="results")
+    ap.add_argument("--device", choices=["cpu", "cuda"], default="cpu",
+                    help="cpu (default) or cuda. cuda needs CuPy and batches all "
+                         "seeds into one tensor; see requirements.txt.")
     args = ap.parse_args()
     os.makedirs(args.out, exist_ok=True)
+
+    setup_device(args.device)
+    if args.device == "cuda":
+        print(f"[device] {DEVICE_REPORT['device_name']} x{DEVICE_REPORT['device_count']}")
 
     e01_sum = s01_sum = None
     if args.only in (None, "e01"):
@@ -658,12 +828,17 @@ def main():
         write_csv(os.path.join(args.out, "e01_runs.csv"), rows)
         e01_sum = summarize_e01(rows)
     if args.only in (None, "s01"):
-        rows = run_s01(args.seeds)
+        runners = run_s01_batched if args.device == "cuda" else run_s01
+        t0 = time.perf_counter()
+        rows = runners(args.seeds)
+        DEVICE_REPORT["s01_seconds"] = round(time.perf_counter() - t0, 2)
+        print(f"[s01] {DEVICE_REPORT['s01_seconds']}s via {args.device}")
         write_csv(os.path.join(args.out, "s01_runs.csv"), rows)
         s01_sum = summarize_s01(rows)
 
     with open(os.path.join(args.out, "summary.json"), "w") as fh:
-        json.dump({"config": vars(args), "e01": e01_sum, "s01": s01_sum}, fh, indent=2)
+        json.dump({"config": vars(args), "device": DEVICE_REPORT,
+                   "e01": e01_sum, "s01": s01_sum}, fh, indent=2)
     md = report_md(e01_sum, s01_sum, args)
     with open(os.path.join(args.out, "summary.md"), "w") as fh:
         fh.write(md)
