@@ -78,10 +78,16 @@ blockquote small{display:block;margin-top:6px;font:12px var(--mono);font-style:n
   padding:6px 12px;border-radius:999px;color:var(--muted);border:1px solid var(--line);background:var(--surface);transition:.18s}
 .verbar details>summary::-webkit-details-marker{display:none}
 .verbar details>summary:hover{color:var(--wax);border-color:var(--line-hi);background:var(--surface-hi)}
-.cl{position:absolute;z-index:40;left:0;right:0;margin-top:10px;max-width:720px;max-height:60vh;overflow:auto;
+/* The popout is absolutely positioned, so it needs a containing block with
+   real width. Anchoring it to the <details> (which is only as wide as the
+   "Changelog" pill) collapsed it to 113px on a 1385px viewport. Anchor it to
+   the hero section instead, offset below the pill row. */
+.cl{position:absolute;z-index:40;left:0;right:0;top:100%;margin-top:10px;max-width:720px;max-height:60vh;overflow:auto;
   padding:20px 22px;border-radius:16px;border:1px solid var(--line-hi);background:#191009;
   box-shadow:0 24px 60px rgba(0,0,0,.6)}
-.verbar details{position:relative}
+.verbar{position:relative}
+.verbar details{position:static}
+@media(max-width:880px){.cl{max-width:none}}
 .cl h4{margin:0 0 4px;font:700 15px var(--serif);color:var(--wax)}
 .cl .clver{font:600 12px var(--mono);color:var(--honey);letter-spacing:.05em}
 .cl ul{margin:6px 0 16px;padding-left:18px}
