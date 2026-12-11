@@ -1,0 +1,106 @@
+"""
+Regression tests for the Cosmic Machine Lab harness.
+
+    python3 -m pytest tests/        # or:  python3 tests/test_harness.py
+
+These guard the claims the published results rest on:
+  * the encodings are lossless,
+  * the oracle labels world pairs correctly,
+  * the batched (GPU-capable) S01 path reproduces the reference path,
+  * nothing leaks test data into training (random-rule canary).
+The batched-vs-reference test exists because v1.2.0 shipped a batched path
+that reused seed 0's labels and test split for every seed.
+"""
+import os
+import sys
+
+import numpy as np
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+import cosmic_lab as cl  # noqa: E402
+
+cl.setup_device("cpu")
+
+
+def test_encodings_lossless():
+    assert cl.self_test_encodings()
+    for s in cl.SCHEMES:
+        X = cl.get_X(s, 0)
+        assert len({r.tobytes() for r in X}) == len(cl.RANGE), s
+
+
+def test_oracle_labels_pairs():
+    full = cl.SENSORS["full"]
+    low = cl.SENSORS["low_bit_only"]
+    for seed in range(20):
+        rng = np.random.default_rng([seed, 99])
+        a, b = cl.pair_equivalent(rng, 5)
+        assert not cl.oracle(a, b, (0, 1), full)[0], "split-state twins must be equivalent"
+        a, b = cl.pair_passive_hidden(rng, 5)
+        assert not cl.oracle(a, b, (0,), full)[0] and cl.oracle(a, b, (0, 1), low)[0]
+        a, b = cl.pair_sensor_hidden(rng, 5)
+        assert not cl.oracle(a, b, (0, 1), low)[0] and cl.oracle(a, b, (0,), full)[0]
+
+
+def test_oracle_plan_actually_separates():
+    """The shortest experiment the oracle returns must really make outputs differ."""
+    for seed in range(20):
+        a, b = cl.pair_passive_hidden(np.random.default_rng([seed, 5]), 5)
+        ok, plan = cl.oracle(a, b, (0, 1), cl.SENSORS["full"])
+        assert ok
+        sa, sb = a.start, b.start
+        for act in plan:
+            sa, sb = a.delta[sa, act], b.delta[sb, act]
+        assert a.out[sa] != b.out[sb]
+
+
+def _key(r):
+    return (r["seed"], r["task"], r["n_train"], r["learner"], r["encoding"])
+
+
+def test_batched_matches_reference():
+    ref = cl.run_s01(2, sample_sizes=(60,), seed_start=3)
+    bat = cl.run_s01_batched(2, sample_sizes=(60,), seed_start=3)
+    assert [_key(r) for r in ref] == [_key(r) for r in bat], "row order/coverage differs"
+    worst = max(abs(a["test_acc"] - b["test_acc"]) for a, b in zip(ref, bat))
+    # identical maths; allow at most one held-out point flipping on float rounding
+    assert worst <= 1 / len(cl.seed_plan(0)["test_idx"]) + 1e-12, worst
+
+
+def test_seeds_get_their_own_labels_and_splits():
+    p0, p1 = cl.seed_plan(0), cl.seed_plan(1)
+    assert not np.array_equal(p0["test_idx"], p1["test_idx"])
+    assert not np.array_equal(p0["labels"]["random_rule"], p1["labels"]["random_rule"])
+    for p in (p0, p1):
+        for tr in p["train_idx"].values():
+            assert not set(tr) & set(p["test_idx"]), "train/test overlap"
+
+
+def test_leakage_canary_catches_a_leak():
+    clean = [{"task": "random_rule", "learner": "mlp", "encoding": "binary", "n_train": 364,
+              "test_acc": 0.5 + d} for d in (-0.02, 0.01, 0.0, 0.015, -0.01)]
+    leaky = [dict(r, test_acc=0.72) for r in clean]
+    assert cl.leakage_canary(clean)["passed"]
+    assert not cl.leakage_canary(leaky)["passed"]
+
+
+def test_rope_verdicts():
+    assert cl.rope_verdict(0.02, 0.05, 0.01) == "ternary better"
+    assert cl.rope_verdict(-0.05, -0.02, 0.01) == "binary better"
+    assert cl.rope_verdict(-0.004, 0.006, 0.01) == "negligible difference"
+    assert cl.rope_verdict(0.005, 0.015, 0.01) == "undecided"
+
+
+def test_wilson_interval_bounds():
+    lo, hi = cl.wilson(0, 100)
+    assert lo == 0.0 and 0 < hi < 5
+    lo, hi = cl.wilson(100, 100)
+    assert 95 < lo < 100 and abs(hi - 100.0) < 1e-9
+
+
+if __name__ == "__main__":
+    fns = [v for k, v in sorted(globals().items()) if k.startswith("test_")]
+    for f in fns:
+        f()
+        print("ok ", f.__name__)
+    print(f"{len(fns)} passed")

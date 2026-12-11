@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Cosmic Machine Laboratory — test harness v0.1
+Cosmic Machine Laboratory — test harness v2.0
 =============================================
 
 Two experiments from the 11 Dec 2026 briefs, built so the answer key exists
@@ -14,10 +14,13 @@ E01  Embedded Observer
      they are distinguishable *in principle*, and if so, the shortest
      experiment that proves it.  Agents then try to tell the worlds apart.
      Every run is classified as:
-        PROVEN_EQUIVALENT  - no agent could ever tell (limit of reality/interface)
+        PROVEN_EQUIVALENT  - no experiment through this sensor can ever tell,
+                             whatever actions are taken (limit of world/sensor)
+        ACCESS_LIMITED     - knowable, but not with this agent's allowed actions
         RESOLVED           - agent picked the true world with >=95% confidence
-        AGENT_FAILURE      - it was knowable, the agent didn't get there
-                             (limit of the investigator)
+        AGENT_FAILURE      - knowable and reachable, the agent didn't get there.
+                             Compare with the Bayes ideal observer's rate (the
+                             noise floor): only the excess is a limit of method.
 
 S01  Project Setun — representation and discovery
      Same integers, same labels, same learners, same seeds. Only the
@@ -25,6 +28,10 @@ S01  Project Setun — representation and discovery
      over the shared range -364..+364 (729 values; one-hot widths 20 vs 18).
      Tasks include ones where binary should help (parity), ternary should
      help (divisible by 3), neither (sign), and a random-rule null control.
+     Controls: 'shuffled' (random lossless code, no structure) is the
+     encoding-neutral reference; 'ternary_padded' rules out input width.
+     Verdicts need the whole 95% CI to clear a ±rope practical margin.
+     random_rule doubles as a leakage canary (held-out must be ~0.5).
      H0: lossless recoding gives no intrinsic advantage.
      H1: representation interacts with a constrained learner's inductive bias.
 
@@ -32,6 +39,8 @@ Usage:
     python3 cosmic_lab.py              # run both, default seeds
     python3 cosmic_lab.py --seeds 50   # more repeats
     python3 cosmic_lab.py --only e01   # or s01
+    python3 cosmic_lab.py --batched    # lockstep S01 path (numpy or, with --device cuda, CuPy)
+    python3 tests/test_harness.py      # regression tests
 
 Outputs (in ./results/):
     e01_runs.csv, s01_runs.csv  - raw per-run records (seed, condition, ...)
@@ -369,26 +378,92 @@ def run_e01(seeds, n_states=5, T=60, eps=0.05):
     return rows
 
 
+# ---------------------------------------------------------------------------
+# Statistics helpers
+# ---------------------------------------------------------------------------
+
+def wilson(k, n, z=1.96):
+    """95% Wilson score interval for a proportion, in percent. Behaves at 0 and n."""
+    if n == 0:
+        return [0.0, 0.0]
+    p = k / n
+    den = 1 + z * z / n
+    c = (p + z * z / (2 * n)) / den
+    h = z * np.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / den
+    return [float(100 * max(0.0, c - h)), float(100 * min(1.0, c + h))]
+
+
+def paired_ci(d):
+    d = np.asarray(d, dtype=float)
+    se = d.std(ddof=1) / np.sqrt(len(d)) if len(d) > 1 else float("nan")
+    return float(d.mean()), [float(d.mean() - 1.96 * se), float(d.mean() + 1.96 * se)]
+
+
+def rope_verdict(lo, hi, rope, a="ternary", b="binary"):
+    """
+    Decision with a region of practical equivalence (ROPE).
+    With thousands of seeds every CI is tiny, so "CI excludes zero" stops
+    meaning anything -- a 0.3-point gap becomes 'significant'. The ROPE asks
+    whether the difference is big enough to matter:
+        CI entirely above +rope  -> a better
+        CI entirely below -rope  -> b better
+        CI entirely inside ±rope -> negligible difference
+        otherwise                -> undecided (need more data or it straddles the line)
+    """
+    if lo > rope:
+        return f"{a} better"
+    if hi < -rope:
+        return f"{b} better"
+    if lo >= -rope and hi <= rope:
+        return "negligible difference"
+    return "undecided"
+
+
+def zero_verdict(lo, hi, a="ternary", b="binary"):
+    """The original rule: does the CI exclude zero? Kept for comparison."""
+    return f"{a} better" if lo > 0 else f"{b} better" if hi < 0 else "no clear difference"
+
+
 def summarize_e01(rows):
+    """
+    Per-cell outcome rates with Wilson 95% intervals.
+
+    The Bayes ideal observer is the best any agent can do with the evidence it
+    sees, so its failure rate on a cell is the NOISE FLOOR for that cell: those
+    misses come from sensor noise, not bad reasoning. Every cell therefore also
+    reports the ideal observer's failure rate on the same pair/policy/sensor and
+    this agent's excess over it. Only the excess is attributable to method.
+    """
+    groups = {}
+    for r in rows:
+        groups.setdefault((r["pair"], r["agent"], r["policy"], r["sensor"]), []).append(r)
     out = {}
-    keys = sorted({(r["pair"], r["agent"], r["policy"], r["sensor"]) for r in rows})
-    for k in keys:
-        rs = [r for r in rows if (r["pair"], r["agent"], r["policy"], r["sensor"]) == k]
+    for k in sorted(groups):
+        rs = groups[k]
         n = len(rs)
+        cnt = lambda o: sum(r["outcome"] == o for r in rs)
         steps = [r["steps_to_95"] for r in rs if r["steps_to_95"] is not None]
         lens = [r["min_experiment_len"] for r in rs if r["min_experiment_len"] is not None]
+        res, fail = cnt("RESOLVED"), cnt("AGENT_FAILURE")
         out["|".join(k)] = {
             "n": n,
             "pct_distinguishable": 100 * sum(r["distinguishable"] for r in rs) / n,
-            "pct_resolved": 100 * sum(r["outcome"] == "RESOLVED" for r in rs) / n,
-            "pct_agent_failure": 100 * sum(r["outcome"] == "AGENT_FAILURE" for r in rs) / n,
-            "pct_proven_equivalent": 100 * sum(r["outcome"] == "PROVEN_EQUIVALENT" for r in rs) / n,
-            "pct_access_limited": 100 * sum(r["outcome"] == "ACCESS_LIMITED" for r in rs) / n,
+            "pct_resolved": 100 * res / n,
+            "pct_resolved_95ci": wilson(res, n),
+            "pct_agent_failure": 100 * fail / n,
+            "pct_agent_failure_95ci": wilson(fail, n),
+            "pct_proven_equivalent": 100 * cnt("PROVEN_EQUIVALENT") / n,
+            "pct_access_limited": 100 * cnt("ACCESS_LIMITED") / n,
             "pct_overconfident_on_equivalent": 100 * sum(r["overconfident_on_equivalent"] for r in rs) / n,
             "mean_brier": float(np.mean([r["brier"] for r in rs])),
             "median_steps_to_95": (float(np.median(steps)) if steps else None),
             "mean_min_experiment_len": (float(np.mean(lens)) if lens else None),
         }
+    for key, v in out.items():
+        pair, agent, pol, sen = key.split("|")
+        ideal = out.get(f"{pair}|bayes_ideal|{pol}|{sen}")
+        v["ideal_observer_failure_pct"] = ideal["pct_agent_failure"] if ideal else None
+        v["excess_failure_vs_ideal_pct"] = (v["pct_agent_failure"] - ideal["pct_agent_failure"]) if ideal else None
     return out
 
 
@@ -398,6 +473,20 @@ def summarize_e01(rows):
 
 RANGE = np.arange(-364, 365)          # 729 values = 3^6, fits 10-bit two's complement
 N_TRITS, N_BITS = 6, 10
+
+# Encodings compared in S01. All are lossless one-hot codes of the same 729 integers.
+#   binary          10-bit two's complement, 20 inputs
+#   ternary         6-trit balanced ternary, 18 inputs
+#   ternary_padded  ternary plus two all-zero columns (20 inputs). NOTE: all-zero
+#                   columns receive zero gradient, so this is close to a no-op --
+#                   it rules out *width* as an explanation and nothing more.
+#   shuffled        ENCODING-NEUTRAL REFERENCE (the control the Setun brief asks
+#                   for): each integer gets a random, distinct 10-bit code, 20
+#                   inputs. Same width and same information as binary, but the
+#                   code carries no arithmetic structure at all. Whatever a learner
+#                   achieves here is what it can do by memorisation alone; the gap
+#                   above it is what the encoding's structure is buying.
+SCHEMES = ("binary", "ternary", "ternary_padded", "shuffled")
 
 
 def to_balanced_ternary(x, n=N_TRITS):
@@ -430,28 +519,45 @@ def self_test_encodings():
         assert from_twos_complement(to_twos_complement(x)) == x
         # balanced-ternary negation = flip every trit
         assert to_balanced_ternary(-x) == [-t for t in to_balanced_ternary(x)]
+    for seed in (0, 1):
+        X = get_X("shuffled", seed)
+        assert len({row.tobytes() for row in X}) == len(RANGE), "shuffled code must be lossless"
     return True
 
 
-def encode(xs, scheme):
-    """One-hot per digit. Binary: 10 digits x 2 = 20 inputs. Ternary: 6 x 3 = 18.
+def shuffled_codes(seed):
+    """Seed-specific random bijection RANGE -> distinct 10-bit codes."""
+    return np.random.default_rng([seed, 3]).permutation(1 << N_BITS)[:len(RANGE)]
 
-    'ternary_padded' is the equal-dimension control: same balanced-ternary
-    content, zero-padded out to binary's 20 columns. Any ternary advantage
-    that survives this was never buying it from input width.
-    """
+
+def encode(xs, scheme, seed=0):
     rows = []
-    for x in xs:
+    codes = shuffled_codes(seed) if scheme == "shuffled" else None
+    for i, x in enumerate(xs):
         if scheme == "binary":
             ds, k, off = to_twos_complement(int(x)), 2, 0
+        elif scheme == "shuffled":
+            u = int(codes[int(x) - int(RANGE[0])])
+            ds, k, off = [(u >> j) & 1 for j in range(N_BITS)], 2, 0
         else:
             ds, k, off = to_balanced_ternary(int(x)), 3, 1
         width = 20 if scheme == "ternary_padded" else len(ds) * k
         v = np.zeros(width)
-        for i, d in enumerate(ds):
-            v[i * k + d + off] = 1
+        for j, d in enumerate(ds):
+            v[j * k + d + off] = 1
         rows.append(v)
     return np.array(rows)
+
+
+_X_CACHE = {}
+
+
+def get_X(scheme, seed):
+    """Encoded RANGE. Only 'shuffled' depends on the seed."""
+    key = (scheme, seed if scheme == "shuffled" else None)
+    if key not in _X_CACHE:
+        _X_CACHE[key] = encode(RANGE, scheme, seed)
+    return _X_CACHE[key]
 
 
 def make_tasks(rng):
@@ -465,9 +571,17 @@ def make_tasks(rng):
         "is_positive": lambda x: (x > 0),
         # three-valued semantics: is x in the "middle third"? (|x| <= 121, top trits zero)
         "middle_third": lambda x: (abs(x) <= 121),
-        # null control: arbitrary labels, nothing to discover, both should be ~50%
+        # null control AND leakage canary: arbitrary labels, so held-out accuracy
+        # must sit at ~50% for every learner and encoding. If it doesn't, test
+        # data is leaking into training somewhere. See leakage_canary().
         "random_rule": lambda x: bool(random_rule[int(x)]),
     }
+
+
+# Pre-registered expectations (written before the first run, 11 Dec 2026).
+# Scored, never edited after the fact.
+PREDICTIONS = {"is_even": "binary", "div_by_3": "ternary", "is_positive": "tie",
+               "middle_third": "ternary", "random_rule": "tie"}
 
 
 def train_logreg(X, y, rng, epochs=400, lr=0.5, l2=1e-3):
@@ -483,11 +597,20 @@ def train_logreg(X, y, rng, epochs=400, lr=0.5, l2=1e-3):
     return lambda Xt: 1 / (1 + np.exp(-np.clip(Xt @ w + b, -30, 30)))
 
 
-def train_mlp(X, y, rng, hidden=64, epochs=1500, lr=0.3, l2=1e-4):
-    """Less constrained learner: one hidden layer, tanh. Same budget both encodings."""
-    W1 = rng.normal(0, 1 / np.sqrt(X.shape[1]), (X.shape[1], hidden))
-    b1 = np.zeros(hidden)
+MLP_HIDDEN, MLP_EPOCHS, MLP_LR, MLP_L2 = 64, 1500, 0.3, 1e-4
+
+
+def mlp_init(rng, d, hidden=MLP_HIDDEN):
+    """The ONE place MLP weights are drawn, so CPU and batched paths match."""
+    W1 = rng.normal(0, 1 / np.sqrt(d), (d, hidden))
     w2 = rng.normal(0, 1 / np.sqrt(hidden), hidden)
+    return W1, w2
+
+
+def train_mlp(X, y, rng, hidden=MLP_HIDDEN, epochs=MLP_EPOCHS, lr=MLP_LR, l2=MLP_L2):
+    """Less constrained learner: one hidden layer, tanh. Same budget every encoding."""
+    W1, w2 = mlp_init(rng, X.shape[1], hidden)
+    b1 = np.zeros(hidden)
     b2 = 0.0
     n = len(y)
     for _ in range(epochs):
@@ -524,12 +647,8 @@ LEARNERS = {"linear": train_logreg, "mlp": train_mlp}
 # --------------------------------------------------------------------------
 # Optional GPU execution
 # --------------------------------------------------------------------------
-# This workload is deliberately small: each fit is a few hundred kilobytes of
-# arithmetic over at most 364 samples by 20 features. Batching all seeds into
-# one tensor is what makes a GPU worth reaching for -- a single fit costs less
-# than a kernel launch, so one fit at a time would be SLOWER on a GPU than on
-# the CPU. Even batched, expect a modest speedup, not an order of magnitude.
-# Run with --device cuda and it will tell you what it actually achieved.
+# Each fit is tiny (<=364 samples x 20 features), so a GPU only helps when
+# every seed of a cell is stacked into one tensor and trained in lockstep.
 XP = None            # active array namespace: numpy or cupy
 DEVICE_REPORT = {}   # filled in by setup_device(), surfaced in summary.json
 
@@ -547,8 +666,7 @@ def setup_device(device="cpu"):
     if not os.environ.get("CUDA_PATH"):
         try:
             import nvidia.cuda_runtime as _crt
-            os.environ["CUDA_PATH"] = os.path.dirname(
-                os.path.dirname(_crt.__file__))
+            os.environ["CUDA_PATH"] = os.path.dirname(os.path.dirname(_crt.__file__))
         except Exception:
             pass  # a real toolkit install will be found by CuPy on its own
     try:
@@ -575,181 +693,186 @@ def setup_device(device="cpu"):
 
 def to_np(a):
     """Bring an array back to host memory regardless of backend."""
-    return a.get() if (XP is not None and XP.__name__ == "cupy") else np.asarray(a)
+    return a.get() if hasattr(a, "get") else np.asarray(a)
 
 
-def train_mlp_batched(X, y, rng, hidden=64, epochs=1500, lr=0.3, l2=1e-4):
-    """Fit many independent MLPs at once: X is (n_fits, n_samples, n_features).
-
-    Identical maths to train_mlp(), including per-fit initialisation drawn from
-    the same stream, but every fit advances in lockstep so the backend sees one
-    large operation instead of thousands of tiny ones.
+def train_mlp_batched(X, y, W1, w2, epochs=MLP_EPOCHS, lr=MLP_LR, l2=MLP_L2):
+    """
+    Fit n_fits independent MLPs in lockstep.
+        X  (n_fits, n, d)   y  (n_fits, n)
+        W1 (n_fits, d, h)   w2 (n_fits, h)   -- initial weights, one set per fit
+    The maths is train_mlp's, written as batched matmuls in the same order.
+    Returns predict(Xt) with Xt (n_fits, n_test, d) -> (n_fits, n_test).
     """
     xp = XP if XP is not None else np
     n_fits, n, d = X.shape
-    W1 = xp.asarray(rng.normal(0, 1 / np.sqrt(d), (n_fits, d, hidden)))
-    b1 = xp.zeros((n_fits, 1, hidden))
-    w2 = xp.asarray(rng.normal(0, 1 / np.sqrt(hidden), (n_fits, hidden, 1)))
-    b2 = xp.zeros((n_fits, 1, 1))
-    Xd = xp.asarray(X)
-    Y = xp.asarray(y)[:, :, None]
+    h = W1.shape[2]
+    Xd, Y = xp.asarray(X), xp.asarray(y)[:, :, None]
+    W1, w2 = xp.asarray(W1).copy(), xp.asarray(w2)[:, :, None].copy()
+    b1, b2 = xp.zeros((n_fits, 1, h)), xp.zeros((n_fits, 1, 1))
+    XdT = Xd.transpose(0, 2, 1)
     for _ in range(epochs):
         H = xp.tanh(Xd @ W1 + b1)
         P = 1 / (1 + xp.exp(-xp.clip(H @ w2 + b2, -30, 30)))
-        g = (P - Y) / n
-        gw2 = xp.einsum("fnk,fnj->fkj", H, g) + l2 * w2
-        gH = xp.einsum("fnj,fkj->fnk", g, w2) * (1 - H ** 2)
-        gW1 = xp.einsum("fnd,fnj->fdj", Xd, gH) + l2 * W1
-        W1 = W1 - lr * gW1
-        b1 = b1 - lr * gH.sum(1)[:, None, :]
-        w2 = w2 - lr * gw2
-        b2 = b2 - lr * g.sum(1)[:, :, None]
-    return lambda Xt: 1 / (1 + xp.exp(-xp.clip(
-        xp.tanh(xp.asarray(Xt) @ W1 + b1) @ w2 + b2, -30, 30)))
+        g = (P - Y) / n                                   # (f, n, 1)
+        gw2 = H.transpose(0, 2, 1) @ g + l2 * w2          # (f, h, 1)
+        gb2 = g.sum(1, keepdims=True)                     # (f, 1, 1)
+        gH = (g @ w2.transpose(0, 2, 1)) * (1 - H ** 2)   # (f, n, h)
+        gW1 = XdT @ gH + l2 * W1                          # (f, d, h)
+        gb1 = gH.sum(1, keepdims=True)                    # (f, 1, h)
+        W1 -= lr * gW1; b1 -= lr * gb1; w2 -= lr * gw2; b2 -= lr * gb2
+    def predict(Xt):
+        Z = xp.tanh(xp.asarray(Xt) @ W1 + b1) @ w2 + b2
+        return to_np(1 / (1 + xp.exp(-xp.clip(Z, -30, 30))))[:, :, 0]
+    return predict
 
 
-def _s01_cells(seed, Xs, train_frac, sample_sizes):
-    """One seed's worth of work, described as (task, n_train, learner, scheme).
-
-    Kept separate from run_s01 so the CPU loop and the batched path consume
-    exactly the same plan -- the two must produce identical cells in the same
-    order or the comparison is not a comparison.
+def seed_plan(seed, train_frac=0.5, sample_sizes=(60, 180, 364)):
+    """
+    Everything one seed needs, built once and shared by BOTH runners:
+    its own split, its own labels (random_rule differs per seed), its own
+    training subsets. The original batched path reused seed 0's labels and
+    test set for every seed -- that is the leak this function exists to prevent.
     """
     trng = np.random.default_rng([seed, 1])
     tasks = make_tasks(trng)
     perm = trng.permutation(len(RANGE))
     test_idx = perm[int(train_frac * len(RANGE)):]
-    plan = []
-    for task_name, f in tasks.items():
-        y = np.array([f(int(x)) for x in RANGE], dtype=float)
-        for n_train in sample_sizes:
-            tr = perm[:n_train]
-            for learner_name in LEARNERS:
-                for scheme in ("binary", "ternary", "ternary_padded"):
-                    plan.append((task_name, n_train, learner_name, scheme, tr, test_idx, y))
-    return plan
+    labels = {t: np.array([f(int(x)) for x in RANGE], dtype=float) for t, f in tasks.items()}
+    return {"perm": perm, "test_idx": test_idx, "labels": labels,
+            "train_idx": {n: perm[:n] for n in sample_sizes}}
 
 
-def run_s01_batched(seeds, train_frac=0.5, sample_sizes=(60, 180, 364)):
-    """Same experiment, seeds advanced in lockstep.
+def score(seed, task, n_train, learner, scheme, p, yt):
+    return {"seed": seed, "task": task, "n_train": n_train, "learner": learner,
+            "encoding": scheme, "input_width": get_X(scheme, seed).shape[1],
+            "test_acc": float(((p >= 0.5) == yt).mean()),
+            "test_logloss": float(-np.mean(yt * np.log(p + 1e-9) + (1 - yt) * np.log(1 - p + 1e-9))),
+            "ece": ece(p, yt)}
 
-    Only the MLP is batched; the linear learner is cheap enough that batching
-    it would add complexity for no measurable gain. Rows are returned in the
-    same order run_s01 produces them.
+
+def _row_order(rows):
+    order = {t: i for i, t in enumerate(make_tasks(np.random.default_rng(0)))}
+    lorder = {l: i for i, l in enumerate(LEARNERS)}
+    sorder = {s: i for i, s in enumerate(SCHEMES)}
+    return sorted(rows, key=lambda r: (r["seed"], order[r["task"]], r["n_train"],
+                                       lorder[r["learner"]], sorder[r["encoding"]]))
+
+
+def run_s01(seeds, train_frac=0.5, sample_sizes=(60, 180, 364), seed_start=0):
+    """Reference implementation: one fit at a time."""
+    self_test_encodings()
+    rows = []
+    for seed in range(seed_start, seed_start + seeds):
+        plan = seed_plan(seed, train_frac, sample_sizes)
+        te = plan["test_idx"]
+        for task, y in plan["labels"].items():
+            for n_train in sample_sizes:
+                tr = plan["train_idx"][n_train]
+                for learner, train in LEARNERS.items():
+                    for scheme in SCHEMES:
+                        X = get_X(scheme, seed)
+                        model = train(X[tr], y[tr], np.random.default_rng([seed, 2]))  # identical init stream
+                        rows.append(score(seed, task, n_train, learner, scheme, model(X[te]), y[te]))
+    return _row_order(rows)
+
+
+def run_s01_batched(seeds, train_frac=0.5, sample_sizes=(60, 180, 364), seed_start=0):
+    """
+    Same experiment as run_s01, MLP fits for all seeds of a cell advanced in
+    lockstep (numpy or CuPy). Must reproduce run_s01 -- tests/test_harness.py
+    checks this. Linear fits are cheap and stay on the reference path.
     """
     self_test_encodings()
-    xp = XP
-    Xs = {s: encode(RANGE, s) for s in ("binary", "ternary", "ternary_padded")}
-    plans = [_s01_cells(seed, Xs, train_frac, sample_sizes) for seed in range(seeds)]
-    n_cells = len(plans[0])
-    acc = {}  # (cell_index) -> list of per-seed accuracy, filled per learner
-
-    for learner_name in LEARNERS:
-        for cell_i in range(n_cells):
-            task_name, n_train, ln, scheme, tr, test_idx, y = plans[0][cell_i]
-            if ln != learner_name:
-                continue
-            # one stacked tensor: every seed's training set for this cell
-            Xb = np.stack([Xs[scheme][plans[s][cell_i][4]] for s in range(seeds)])
-            yb = np.stack([y[plans[s][cell_i][4]] for s in range(seeds)])
-            if learner_name == "mlp":
-                lrng = np.random.default_rng([seeds, 2])
-                model = train_mlp_batched(Xb, yb, lrng)
-                # batched predict is (seeds, f, n_test, 1); flatten to (seeds, n_test)
-                p = to_np(model(Xs[scheme][test_idx])).reshape(seeds, -1)
-            else:
-                p = np.stack([
-                    LEARNERS[learner_name](Xs[scheme][plans[s][cell_i][4]],
-                                           plans[s][cell_i][6][plans[s][cell_i][4]],
-                                           np.random.default_rng([s, 2]))(Xs[scheme][test_idx])
-                    for s in range(seeds)])
-            yt = y[test_idx]
-            acc[(learner_name, cell_i)] = [
-                (float(((p[s] >= 0.5) == yt).mean()),
-                 float(-np.mean(yt * np.log(p[s] + 1e-9) + (1 - yt) * np.log(1 - p[s] + 1e-9))),
-                 ece(p[s], yt))
-                for s in range(seeds)]
-
+    sl = list(range(seed_start, seed_start + seeds))
+    plans = {s: seed_plan(s, train_frac, sample_sizes) for s in sl}
+    tasks = list(plans[sl[0]]["labels"])
     rows = []
-    for seed in range(seeds):
-        for cell_i, (task_name, n_train, learner_name, scheme, tr, test_idx, y) in enumerate(plans[seed]):
-            a, ll, e = acc[(learner_name, cell_i)][seed]
-            rows.append({
-                "seed": seed, "task": task_name, "n_train": n_train,
-                "learner": learner_name, "encoding": scheme,
-                "input_width": Xs[scheme].shape[1],
-                "test_acc": a, "test_logloss": ll, "ece": e,
-            })
-    return rows
+    for task in tasks:
+        for n_train in sample_sizes:
+            for scheme in SCHEMES:
+                # linear: reference path, per seed
+                for s in sl:
+                    P, X = plans[s], get_X(scheme, s)
+                    tr, te, y = P["train_idx"][n_train], P["test_idx"], P["labels"][task]
+                    model = train_logreg(X[tr], y[tr], np.random.default_rng([s, 2]))
+                    rows.append(score(s, task, n_train, "linear", scheme, model(X[te]), y[te]))
+                # mlp: every seed's OWN data, labels, test set and init, stacked
+                Xtr, ytr, Xte, yte, W1s, w2s = [], [], [], [], [], []
+                for s in sl:
+                    P, X = plans[s], get_X(scheme, s)
+                    tr, te, y = P["train_idx"][n_train], P["test_idx"], P["labels"][task]
+                    Xtr.append(X[tr]); ytr.append(y[tr]); Xte.append(X[te]); yte.append(y[te])
+                    W1, w2 = mlp_init(np.random.default_rng([s, 2]), X.shape[1])
+                    W1s.append(W1); w2s.append(w2)
+                predict = train_mlp_batched(np.stack(Xtr), np.stack(ytr), np.stack(W1s), np.stack(w2s))
+                p = predict(np.stack(Xte))
+                for i, s in enumerate(sl):
+                    rows.append(score(s, task, n_train, "mlp", scheme, p[i], yte[i]))
+    return _row_order(rows)
 
 
-def run_s01(seeds, train_frac=0.5, sample_sizes=(60, 180, 364)):
-    self_test_encodings()
-    Xs = {s: encode(RANGE, s) for s in ("binary", "ternary", "ternary_padded")}
-    rows = []
-    for seed in range(seeds):
-        trng = np.random.default_rng([seed, 1])
-        tasks = make_tasks(trng)
-        perm = trng.permutation(len(RANGE))
-        test_idx = perm[int(train_frac * len(RANGE)):]
-        for task_name, f in tasks.items():
-            y = np.array([f(int(x)) for x in RANGE], dtype=float)
-            for n_train in sample_sizes:
-                tr = perm[:n_train]
-                for learner_name, train in LEARNERS.items():
-                    for scheme in ("binary", "ternary", "ternary_padded"):
-                        lrng = np.random.default_rng([seed, 2])   # identical init stream
-                        model = train(Xs[scheme][tr], y[tr], lrng)
-                        p = model(Xs[scheme][test_idx])
-                        yt = y[test_idx]
-                        rows.append({
-                            "seed": seed, "task": task_name, "n_train": n_train,
-                            "learner": learner_name, "encoding": scheme,
-                            "input_width": Xs[scheme].shape[1],
-                            "test_acc": float(((p >= 0.5) == yt).mean()),
-                            "test_logloss": float(-np.mean(yt * np.log(p + 1e-9)
-                                                           + (1 - yt) * np.log(1 - p + 1e-9))),
-                            "ece": ece(p, yt),
-                        })
-    return rows
+def leakage_canary(rows, tol=0.03):
+    """
+    random_rule labels are coin flips, so held-out accuracy must be ~0.5 for
+    every learner/encoding/size. A cell beyond 0.5 ± max(tol, 4·SE) means test
+    data reached training. A failed canary invalidates the whole S01 run.
+    """
+    cells, report = {}, []
+    for r in rows:
+        if r["task"] == "random_rule":
+            cells.setdefault((r["learner"], r["encoding"], r["n_train"]), []).append(r["test_acc"])
+    for (l, e, n), a in sorted(cells.items()):
+        a = np.array(a)
+        se = a.std(ddof=1) / np.sqrt(len(a)) if len(a) > 1 else 0.0
+        bound = max(tol, 4 * se)
+        report.append({"learner": l, "encoding": e, "n_train": n, "mean_acc": float(a.mean()),
+                       "bound": float(bound), "ok": bool(abs(a.mean() - 0.5) <= bound)})
+    return {"passed": all(c["ok"] for c in report), "cells": report}
 
 
-def summarize_s01(rows):
+def summarize_s01(rows, rope=0.01):
+    groups = {}
+    for r in rows:
+        groups.setdefault((r["task"], r["learner"], r["n_train"]), {}).setdefault(r["encoding"], {})[r["seed"]] = r
     out = {}
-    keys = sorted({(r["task"], r["learner"], r["n_train"]) for r in rows})
-    for task, learner, n in keys:
+    for (task, learner, n) in sorted(groups):
+        g = groups[(task, learner, n)]
         cell = {}
-        for scheme in ("binary", "ternary", "ternary_padded"):
-            rs = [r for r in rows if (r["task"], r["learner"], r["n_train"], r["encoding"])
-                  == (task, learner, n, scheme)]
+        for scheme in SCHEMES:
+            rs = list(g.get(scheme, {}).values())
+            if not rs:
+                continue
             accs = np.array([r["test_acc"] for r in rs])
-            cell[scheme] = {
-                "acc_mean": float(accs.mean()),
-                "acc_sd": float(accs.std(ddof=1)) if len(accs) > 1 else 0.0,
-                "ece_mean": float(np.mean([r["ece"] for r in rs])),
-            }
-        # paired difference across seeds (same split, same init stream)
-        b = np.array([r["test_acc"] for r in rows if (r["task"], r["learner"], r["n_train"],
-                      r["encoding"]) == (task, learner, n, "binary")])
-        t = np.array([r["test_acc"] for r in rows if (r["task"], r["learner"], r["n_train"],
-                      r["encoding"]) == (task, learner, n, "ternary")])
-        d = t - b
-        se = d.std(ddof=1) / np.sqrt(len(d)) if len(d) > 1 else float("nan")
-        cell["ternary_minus_binary"] = float(d.mean())
-        cell["diff_95ci"] = [float(d.mean() - 1.96 * se), float(d.mean() + 1.96 * se)]
-        cell["verdict"] = ("ternary better" if cell["diff_95ci"][0] > 0 else
-                           "binary better" if cell["diff_95ci"][1] < 0 else "no clear difference")
-        # Equal-dimension control: ternary zero-padded to binary's 20 inputs.
-        # If this verdict matches the raw one, width was never the explanation.
-        tp = np.array([r["test_acc"] for r in rows if (r["task"], r["learner"], r["n_train"],
-                      r["encoding"]) == (task, learner, n, "ternary_padded")])
-        dp = tp - b
-        sep = dp.std(ddof=1) / np.sqrt(len(dp)) if len(dp) > 1 else float("nan")
-        cell["padded_minus_binary"] = float(dp.mean())
-        cell["padded_diff_95ci"] = [float(dp.mean() - 1.96 * sep), float(dp.mean() + 1.96 * sep)]
-        cell["padded_verdict"] = ("ternary better at equal width" if cell["padded_diff_95ci"][0] > 0 else
-                                  "binary better at equal width" if cell["padded_diff_95ci"][1] < 0 else
-                                  "no clear difference at equal width")
+            cell[scheme] = {"acc_mean": float(accs.mean()),
+                            "acc_sd": float(accs.std(ddof=1)) if len(accs) > 1 else 0.0,
+                            "ece_mean": float(np.mean([r["ece"] for r in rs]))}
+        seeds = sorted(set(g["binary"]) & set(g["ternary"]))
+        b = np.array([g["binary"][s]["test_acc"] for s in seeds])
+
+        def vs_binary(scheme):
+            t = np.array([g[scheme][s]["test_acc"] for s in seeds])
+            return paired_ci(t - b)
+
+        m, ci = vs_binary("ternary")
+        cell["ternary_minus_binary"], cell["diff_95ci"] = m, ci
+        cell["verdict"] = rope_verdict(ci[0], ci[1], rope)          # headline, practical
+        cell["verdict_ci_vs_zero"] = zero_verdict(ci[0], ci[1])     # old rule, for comparison
+        if "ternary_padded" in g:
+            m, ci = vs_binary("ternary_padded")
+            cell["padded_minus_binary"], cell["padded_diff_95ci"] = m, ci
+            cell["padded_verdict"] = rope_verdict(ci[0], ci[1], rope) + " at equal width"
+        if "shuffled" in g:
+            # structure gain: how far each real encoding sits above the
+            # structureless reference. Positive = the encoding's structure helps.
+            sh = np.array([g["shuffled"][s]["test_acc"] for s in seeds])
+            t = np.array([g["ternary"][s]["test_acc"] for s in seeds])
+            cell["binary_minus_shuffled"], cell["binary_vs_shuffled_95ci"] = paired_ci(b - sh)
+            cell["ternary_minus_shuffled"], cell["ternary_vs_shuffled_95ci"] = paired_ci(t - sh)
+        got = {"ternary better": "ternary", "binary better": "binary",
+               "negligible difference": "tie"}.get(cell["verdict"])
+        cell["predicted"] = PREDICTIONS.get(task)
+        cell["prediction_held"] = None if got is None else (got == PREDICTIONS.get(task))
         out[f"{task}|{learner}|n={n}"] = cell
     return out
 
@@ -767,39 +890,62 @@ def write_csv(path, rows):
         w.writerows(rows)
 
 
-def report_md(e01, s01, args):
+def _ci(c, f="{:+.3f}"):
+    return f"[{f.format(c[0])}, {f.format(c[1])}]"
+
+
+def report_md(e01, s01, canary, args):
     L = ["# Cosmic Machine Lab — run report", "",
-         f"seeds={args.seeds}  e01: states={args.states}, steps={args.steps}, noise={args.eps}", ""]
+         f"seeds={args.seeds}  e01: states={args.states}, steps={args.steps}, noise={args.eps}  "
+         f"s01: rope=±{args.rope}", ""]
     if e01:
         L += ["## E01 Embedded Observer", "",
               "Outcome = RESOLVED (agent got it) / AGENT_FAILURE (knowable, missed) / "
               "ACCESS_LIMITED (knowable, but not with the actions this agent was allowed) / "
               "PROVEN_EQUIVALENT (oracle: no experiment through this sensor can EVER tell). "
               "Equivalence is judged over the full action set, not the agent's policy.", "",
-              "| pair | agent | policy | sensor | knowable % | resolved % | agent fail % | "
-              "proven equiv % | access limited % | overconfident on equiv % | Brier | median steps to 95% | min experiment len |",
-              "|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
+              "The Bayes ideal observer's failure rate is the noise floor for each cell; "
+              "**excess** is the part of a failure rate attributable to method. "
+              "The `designed` policy is oracle-assisted (it is handed the shortest "
+              "distinguishing experiment), so it is an upper bound, not a strategy an agent found.", "",
+              "| pair | agent | policy | sensor | knowable % | resolved % (95% CI) | agent fail % (95% CI) | "
+              "excess vs ideal | proven equiv % | access limited % | overconfident on equiv % | Brier | "
+              "median steps to 95% | min experiment len |",
+              "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
         for k, v in e01.items():
             pair, agent, pol, sen = k.split("|")
+            ex = v.get("excess_failure_vs_ideal_pct")
             L.append(f"| {pair} | {agent} | {pol} | {sen} | {v['pct_distinguishable']:.0f} | "
-                     f"{v['pct_resolved']:.0f} | {v['pct_agent_failure']:.0f} | "
-                     f"{v['pct_proven_equivalent']:.0f} | {v.get('pct_access_limited', 0):.0f} | {v['pct_overconfident_on_equivalent']:.0f} | "
-                     f"{v['mean_brier']:.3f} | {v['median_steps_to_95'] if v['median_steps_to_95'] is not None else '-'} | "
+                     f"{v['pct_resolved']:.1f} {_ci(v['pct_resolved_95ci'], '{:.1f}')} | "
+                     f"{v['pct_agent_failure']:.1f} {_ci(v['pct_agent_failure_95ci'], '{:.1f}')} | "
+                     f"{'-' if ex is None or agent == 'bayes_ideal' else f'{ex:+.1f}'} | "
+                     f"{v['pct_proven_equivalent']:.0f} | {v['pct_access_limited']:.0f} | "
+                     f"{v['pct_overconfident_on_equivalent']:.0f} | {v['mean_brier']:.3f} | "
+                     f"{v['median_steps_to_95'] if v['median_steps_to_95'] is not None else '-'} | "
                      f"{'-' if v['mean_min_experiment_len'] is None else round(v['mean_min_experiment_len'], 1)} |")
         L.append("")
     if s01:
         L += ["## S01 Project Setun — binary vs balanced ternary", "",
-              "Held-out accuracy, mean over seeds. Difference is paired (same split, same init).", "",
-              "| task | learner | n_train | binary acc | ternary acc | T−B | 95% CI | verdict | "
-              "ternary+padded acc | Tpad−B (equal width) | 95% CI | verdict at equal width |",
-              "|---|---|---|---|---|---|---|---|---|---|---|---|"]
+              f"Leakage canary (random-rule held-out accuracy ≈ 0.5 everywhere): "
+              f"**{'PASSED' if canary['passed'] else 'FAILED — S01 results are invalid'}**", "",
+              f"Held-out accuracy, mean over seeds. Differences are paired (same split, same init). "
+              f"Verdicts use a region of practical equivalence of ±{args.rope}: a difference must "
+              f"clear it with its whole 95% CI to count. `shuffled` is the encoding-neutral "
+              f"reference (random lossless 10-bit code, no arithmetic structure).", "",
+              "| task | learner | n | binary | ternary | shuffled | T−B | 95% CI | verdict | "
+              "CI-vs-0 rule | predicted | held? | Tpad−B |",
+              "|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
         for k, v in s01.items():
             task, learner, n = k.split("|")
+            held = {True: "held", False: "missed", None: "undecided"}[v["prediction_held"]]
             L.append(f"| {task} | {learner} | {n[2:]} | {v['binary']['acc_mean']:.3f} | "
-                     f"{v['ternary']['acc_mean']:.3f} | {v['ternary_minus_binary']:+.3f} | "
-                     f"[{v['diff_95ci'][0]:+.3f}, {v['diff_95ci'][1]:+.3f}] | {v['verdict']} | "
-                     f"{v['ternary_padded']['acc_mean']:.3f} | {v['padded_minus_binary']:+.3f} | "
-                     f"[{v['padded_diff_95ci'][0]:+.3f}, {v['padded_diff_95ci'][1]:+.3f}] | {v['padded_verdict']} |")
+                     f"{v['ternary']['acc_mean']:.3f} | "
+                     f"{v['shuffled']['acc_mean']:.3f} | " if "shuffled" in v else
+                     f"| {task} | {learner} | {n[2:]} | {v['binary']['acc_mean']:.3f} | "
+                     f"{v['ternary']['acc_mean']:.3f} | - | ")
+            L[-1] += (f"{v['ternary_minus_binary']:+.3f} | {_ci(v['diff_95ci'])} | {v['verdict']} | "
+                      f"{v['verdict_ci_vs_zero']} | {v['predicted']} | {held} | "
+                      f"{v.get('padded_minus_binary', float('nan')):+.3f} |")
         L.append("")
     return "\n".join(L)
 
@@ -810,11 +956,14 @@ def main():
     ap.add_argument("--states", type=int, default=5)
     ap.add_argument("--steps", type=int, default=60)
     ap.add_argument("--eps", type=float, default=0.05)
+    ap.add_argument("--rope", type=float, default=0.01,
+                    help="S01 region of practical equivalence on accuracy (default ±0.01 = 1 point)")
     ap.add_argument("--only", choices=["e01", "s01"])
     ap.add_argument("--out", default="results")
     ap.add_argument("--device", choices=["cpu", "cuda"], default="cpu",
-                    help="cpu (default) or cuda. cuda needs CuPy and batches all "
-                         "seeds into one tensor; see requirements.txt.")
+                    help="cpu (default) or cuda. cuda needs CuPy; see requirements_GPU.txt.")
+    ap.add_argument("--batched", action="store_true",
+                    help="use the lockstep S01 path on CPU too (implied by --device cuda)")
     args = ap.parse_args()
     os.makedirs(args.out, exist_ok=True)
 
@@ -822,27 +971,35 @@ def main():
     if args.device == "cuda":
         print(f"[device] {DEVICE_REPORT['device_name']} x{DEVICE_REPORT['device_count']}")
 
-    e01_sum = s01_sum = None
+    e01_sum = s01_sum = canary = None
     if args.only in (None, "e01"):
         rows = run_e01(args.seeds, args.states, args.steps, args.eps)
         write_csv(os.path.join(args.out, "e01_runs.csv"), rows)
         e01_sum = summarize_e01(rows)
     if args.only in (None, "s01"):
-        runners = run_s01_batched if args.device == "cuda" else run_s01
+        batched = args.batched or args.device == "cuda"
+        runner = run_s01_batched if batched else run_s01
         t0 = time.perf_counter()
-        rows = runners(args.seeds)
+        rows = runner(args.seeds)
         DEVICE_REPORT["s01_seconds"] = round(time.perf_counter() - t0, 2)
-        print(f"[s01] {DEVICE_REPORT['s01_seconds']}s via {args.device}")
+        DEVICE_REPORT["s01_path"] = "batched" if batched else "reference"
+        print(f"[s01] {DEVICE_REPORT['s01_seconds']}s via {args.device} ({DEVICE_REPORT['s01_path']})")
         write_csv(os.path.join(args.out, "s01_runs.csv"), rows)
-        s01_sum = summarize_s01(rows)
+        s01_sum = summarize_s01(rows, args.rope)
+        canary = leakage_canary(rows)
+        if not canary["passed"]:
+            print("\n!!! LEAKAGE CANARY FAILED: random-rule held-out accuracy is not ~0.5.\n"
+                  "!!! Test data is reaching training. Do not publish this S01 run.\n")
 
     with open(os.path.join(args.out, "summary.json"), "w") as fh:
-        json.dump({"config": vars(args), "device": DEVICE_REPORT,
+        json.dump({"config": vars(args), "device": DEVICE_REPORT, "canary": canary,
                    "e01": e01_sum, "s01": s01_sum}, fh, indent=2)
-    md = report_md(e01_sum, s01_sum, args)
+    md = report_md(e01_sum, s01_sum, canary or {"passed": True}, args)
     with open(os.path.join(args.out, "summary.md"), "w") as fh:
         fh.write(md)
     print(md)
+    if canary and not canary["passed"]:
+        raise SystemExit(2)
 
 
 if __name__ == "__main__":

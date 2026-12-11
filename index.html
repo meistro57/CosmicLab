@@ -332,11 +332,11 @@ footer{margin-top:80px;padding-top:24px;border-top:1px solid var(--line);font:11
   <div class="shead"><div class="badge">05</div><div><div class="eyebrow">Experiment S01 · Project Setun</div>
     <h2>Binary vs <em>balanced ternary.</em></h2><p class="tag">Same numbers, labels, learners and seeds. Only the encoding changes: 10-bit two's complement vs 6-trit balanced ternary.</p></div></div>
   <div class="panel"><h3>Paired difference, ternary − binary</h3>
-    <div class="d">Mean held-out accuracy difference per task, learner and training size, with 95% CI (paired by seed). Right of zero favours ternary and left favours binary. A grey bar means the interval crosses zero.</div>
-    <div class="legend"><span><i style="background:var(--honey)"></i>Ternary better</span><span><i style="background:var(--teal)"></i>Binary better</span><span><i style="background:var(--muted)"></i>No clear difference</span></div>
+    <div class="d">Mean held-out accuracy difference per task, learner and training size, with 95% CI (paired by seed). Right of zero favours ternary and left favours binary. A difference only counts if its whole interval clears the shaded ±ROPE band around zero. Grey means negligible or undecided.</div>
+    <div class="legend"><span><i style="background:var(--honey)"></i>Ternary better</span><span><i style="background:var(--teal)"></i>Binary better</span><span><i style="background:var(--muted)"></i>Negligible or undecided</span><span><i style="background:rgba(201,181,149,.3);clip-path:none"></i>±ROPE band</span></div>
     <canvas class="c" id="cForest" height="620"></canvas></div>
   <div class="panel"><h3>Learning curves</h3><div class="d">Held-out accuracy as training data grows. The band is ±1 SD across seeds. Solid lines are the linear learner and dashed lines are the MLP.</div>
-    <div class="legend"><span><i style="background:var(--teal)"></i>Binary</span><span><i style="background:var(--honey)"></i>Ternary</span>
+    <div class="legend"><span><i style="background:var(--teal)"></i>Binary</span><span><i style="background:var(--honey)"></i>Ternary</span><span><i style="background:var(--violet)"></i>Shuffled reference</span>
       <span><i class="ln" style="border-color:var(--wax)"></i>Linear</span><span><i class="ln" style="border-color:var(--wax);border-top-style:dashed"></i>MLP</span></div>
     <div class="sm" id="curves"></div></div>
   <div class="panel"><details id="setunHistory"><summary>The machine this experiment is named after</summary>
@@ -395,7 +395,7 @@ const AGENTS = {bayes_ideal:"Bayes ideal", frequency_heuristic:"Frequency heuris
 const ACOL = {bayes_ideal:"#ffd27a", frequency_heuristic:"#b9a0f5"};
 const POL = ["passive","random","designed"];
 const SEN = {low_bit_only:"low bit", full:"full"};
-const ENC = {binary:"#7dd3c0", ternary:"#f2a93b"};
+const ENC = {binary:"#7dd3c0", ternary:"#f2a93b", shuffled:"#9b7bea"};
 const TASKS = {
   is_even:["Is even","binary"], div_by_3:["Divisible by 3","ternary"], is_positive:["Is positive","tie"],
   middle_third:["Middle third","ternary"], random_rule:["Random rule","tie"],
@@ -621,19 +621,23 @@ function ledger(F){
 }
 
 /* ================= S01 ================= */
+function ropeOf(){return +(D.json?.config?.rope ?? 0.01);}
+function ropeVerdict(lo,hi,r){return lo>r?"ternary better":hi<-r?"binary better":(lo>=-r&&hi<=r)?"negligible difference":"undecided";}
 function s01Cells(){
-  const by={};
-  D.s01.forEach(r=>{const k=`${r.task}|${r.learner}|${r.n_train}`;(by[k]??={binary:{},ternary:{}})[r.encoding][r.seed]=r;});
+  const by={},rope=ropeOf();
+  D.s01.forEach(r=>{const k=`${r.task}|${r.learner}|${r.n_train}`;((by[k]??={})[r.encoding]??={})[r.seed]=r;});
+  const stat=o=>{const a=Object.values(o||{}).map(r=>r.test_acc);return a.length?{m:mean(a),s:sd(a),e:mean(Object.values(o).map(r=>r.ece))}:null;};
   const out=[];
   for(const t in TASKS)for(const l of["linear","mlp"])for(const n of[...new Set(D.s01.map(r=>r.n_train))].sort((a,b)=>a-b)){
-    const c=by[`${t}|${l}|${n}`];if(!c)continue;
+    const c=by[`${t}|${l}|${n}`];if(!c||!c.binary||!c.ternary)continue;
     const seeds=Object.keys(c.binary).filter(s=>c.ternary[s]);
     const d=seeds.map(s=>c.ternary[s].test_acc-c.binary[s].test_acc),m=mean(d),se=sd(d)/Math.sqrt(d.length);
-    const bA=Object.values(c.binary).map(r=>r.test_acc),tA=Object.values(c.ternary).map(r=>r.test_acc);
+    const B=stat(c.binary),T=stat(c.ternary),S=stat(c.shuffled),Pd=stat(c.ternary_padded);
     out.push({task:t,learner:l,n,diff:m,lo:m-1.96*se,hi:m+1.96*se,
-      bin:mean(bA),binSd:sd(bA),ter:mean(tA),terSd:sd(tA),
-      binEce:mean(Object.values(c.binary).map(r=>r.ece)),terEce:mean(Object.values(c.ternary).map(r=>r.ece)),
-      verdict:(m-1.96*se>0)?"ternary better":(m+1.96*se<0)?"binary better":"no clear difference"});
+      bin:B.m,binSd:B.s,ter:T.m,terSd:T.s,binEce:B.e,terEce:T.e,
+      shu:S?.m,shuSd:S?.s,pad:Pd?.m,
+      verdict:ropeVerdict(m-1.96*se,m+1.96*se,rope),
+      zero:(m-1.96*se>0)?"ternary better":(m+1.96*se<0)?"binary better":"no clear difference"});
   }
   return out;
 }
@@ -648,6 +652,7 @@ function forest(cells){
   const X=v=>pad.l+(w-pad.l-pad.r)*(v+lim)/(2*lim);
   x.strokeStyle=C_GRID;x.fillStyle=C_MUTED;x.textAlign="center";x.textBaseline="top";
   const step=lim>.4?.2:.1;for(let t=-Math.floor(lim/step)*step;t<=lim+1e-9;t+=step){x.beginPath();x.moveTo(X(t),pad.t);x.lineTo(X(t),h-pad.b);x.stroke();x.fillText((t>0?"+":"")+t.toFixed(1),X(t),h-pad.b+8);}
+  const rp=ropeOf();x.fillStyle="rgba(201,181,149,.10)";x.fillRect(X(-rp),pad.t-6,Math.max(1,X(rp)-X(-rp)),h-pad.b-pad.t+6);
   x.strokeStyle="rgba(246,233,210,.5)";x.beginPath();x.moveTo(X(0),pad.t-6);x.lineTo(X(0),h-pad.b);x.stroke();
   x.font="500 10px "+MONO;x.fillStyle="#2a9d8a";x.textAlign="left";x.fillStyle="#7dd3c0";x.fillText("◀ binary better",pad.l,2);
   x.textAlign="right";x.fillStyle="#f2a93b";x.fillText("ternary better ▶",w-pad.r,2);
@@ -675,8 +680,8 @@ function curves(cells){
     gridY(x,w,h,pad,[.5,.75,1],v=>v.toFixed(2).replace(/^0/,""),hi,lo);
     const X=i=>pad.l+(w-pad.l-pad.r)*(ns.length>1?i/(ns.length-1):.5),Y=v=>pad.t+(h-pad.t-pad.b)*(1-(Math.max(lo,v)-lo)/(hi-lo));
     x.fillStyle=C_MUTED;x.textAlign="center";x.textBaseline="top";x.font="9.5px "+MONO;ns.forEach((n,i)=>x.fillText(n,X(i),h-pad.b+5));
-    for(const l of["linear","mlp"])for(const enc of["binary","ternary"]){
-      const pts=ns.map(n=>cells.find(c=>c.task===t&&c.learner===l&&c.n===n)).map(c=>c&&{m:enc==="binary"?c.bin:c.ter,s:enc==="binary"?c.binSd:c.terSd});
+    for(const l of["linear","mlp"])for(const enc of["shuffled","binary","ternary"]){
+      const pts=ns.map(n=>cells.find(c=>c.task===t&&c.learner===l&&c.n===n)).map(c=>c&&({binary:{m:c.bin,s:c.binSd},ternary:{m:c.ter,s:c.terSd},shuffled:c.shu==null?null:{m:c.shu,s:c.shuSd}})[enc]);
       if(pts.some(p=>!p))continue;
       x.fillStyle=ENC[enc]+"1c";x.beginPath();pts.forEach((p,i)=>x.lineTo(X(i),Y(p.m+p.s)));[...pts].reverse().forEach((p,i)=>x.lineTo(X(pts.length-1-i),Y(p.m-p.s)));x.closePath();x.fill();
       x.strokeStyle=ENC[enc];x.lineWidth=2;x.setLineDash(l==="mlp"?[5,4]:[]);x.beginPath();pts.forEach((p,i)=>x.lineTo(X(i),Y(p.m)));x.stroke();x.setLineDash([]);x.lineWidth=1;
@@ -685,20 +690,21 @@ function curves(cells){
   }
 }
 function verdicts(cells){
-  const J=D.json?.s01||{};
-  const rows=cells.map(c=>{const exp=TASKS[c.task][1];
-    const got=c.verdict==="ternary better"?"ternary":c.verdict==="binary better"?"binary":"tie";
-    const held=exp===got;const j=J[`${c.task}|${c.learner}|n=${c.n}`];
+  const J=D.json?.s01||{},rope=ropeOf();
+  const got=v=>({"ternary better":"ternary","binary better":"binary","negligible difference":"tie"})[v]??null;
+  let held=0,missed=0,und=0;
+  const rows=cells.map(c=>{const exp=TASKS[c.task][1],g=got(c.verdict),j=J[`${c.task}|${c.learner}|n=${c.n}`];
+    const st=g==null?"undecided":g===exp?"held":"missed";st==="held"?held++:st==="missed"?missed++:und++;
     return `<tr><td><b style="font-family:${SERIF};font-style:italic;font-size:13.5px">${TASKS[c.task][0]}</b></td><td>${c.learner}</td><td>${c.n}</td>
       <td style="color:#7dd3c0">${c.bin.toFixed(3)}</td><td style="color:#f2a93b">${c.ter.toFixed(3)}</td>
+      <td style="color:#b9a0f5">${c.shu==null?"–":c.shu.toFixed(3)}</td>
       <td>${(c.diff>0?"+":"")+c.diff.toFixed(3)}</td><td class="neu">[${c.lo.toFixed(3)}, ${c.hi.toFixed(3)}]</td>
-      <td class="neu">${c.binEce.toFixed(3)} / ${c.terEce.toFixed(3)}</td>
       <td>${c.verdict}${j&&j.verdict!==c.verdict?` <span class="bad">(json: ${j.verdict})</span>`:""}</td>
+      <td class="neu">${c.zero}</td>
       <td class="neu">${exp==="tie"?"no difference":exp+" better"}</td>
-      <td><span class="pill ${held?"ok":"bad"}">${held?"held":"missed"}</span></td></tr>`;}).join("");
-  const missed=cells.filter(c=>{const g=c.verdict==="ternary better"?"ternary":c.verdict==="binary better"?"binary":"tie";return g!==TASKS[c.task][1];}).length;
-  $("verdictT").innerHTML=`<tr><th>task</th><th>learner</th><th>n</th><th>binary acc</th><th>ternary acc</th><th>t − b</th><th>95% CI</th><th>ECE b / t</th><th>verdict</th><th>predicted</th><th>prediction</th></tr>`+rows+
-    `<tr><td colspan="11" class="neu" style="padding-top:12px;font-family:${SERIF};font-style:italic;font-size:13.5px">${cells.length-missed} of ${cells.length} predictions held. ${missed} missed, and the misses stay on the record.</td></tr>`;
+      <td><span class="pill ${st==="held"?"ok":st==="missed"?"bad":"neu"}">${st}</span></td></tr>`;}).join("");
+  $("verdictT").innerHTML=`<tr><th>task</th><th>learner</th><th>n</th><th>binary</th><th>ternary</th><th>shuffled ref</th><th>t − b</th><th>95% CI</th><th>verdict (±${rope} ROPE)</th><th>CI-vs-0 rule</th><th>predicted</th><th>prediction</th></tr>`+rows+
+    `<tr><td colspan="12" class="neu" style="padding-top:12px;font-family:${SERIF};font-style:italic;font-size:13.5px">${held} of ${cells.length} predictions held, ${missed} missed, ${und} undecided. A difference counts only if its whole 95% CI clears ±${rope}. The shuffled column is a random lossless code with no arithmetic structure, so it shows what memorisation alone achieves.</td></tr>`;
 }
 
 /* ================= integrity ================= */
@@ -715,6 +721,9 @@ function renderIntegrity(){
     for(const[k,v]of Object.entries(D.json.s01)){const[t,l,n]=k.split("|");const c=cells.find(c=>c.task===t&&c.learner===l&&c.n===+n.slice(2));tot++;
       if(c&&Math.abs(c.bin-v.binary.acc_mean)<1e-6&&Math.abs(c.ter-v.ternary.acc_mean)<1e-6&&c.verdict===v.verdict)ok++;else bad.push(k);}
     checks.push(["S01 cells (accuracy, verdict)",ok,tot,bad]);}
+  if(D.s01.length){const cells={};D.s01.filter(r=>r.task==="random_rule").forEach(r=>(cells[`${r.learner}|${r.encoding}|${r.n_train}`]??=[]).push(r.test_acc));
+    let ok=0,tot=0,bad=[];for(const[k,a]of Object.entries(cells)){tot++;const m=mean(a),b=Math.max(.03,4*sd(a)/Math.sqrt(a.length));if(Math.abs(m-.5)<=b)ok++;else bad.push(`${k} (${m.toFixed(3)})`);}
+    checks.push(["Leakage canary: random-rule held-out ≈ 0.5",ok,tot,bad]);}
   const c=D.json.config||{};
   const seedsE=new Set(D.e01.map(r=>r.seed)).size,seedsS=new Set(D.s01.map(r=>r.seed)).size;
   el.innerHTML=`<table><tr><th>check</th><th>matched</th><th>status</th><th>mismatches</th></tr>`+

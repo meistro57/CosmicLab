@@ -32,15 +32,16 @@ The laboratory separates limits of observation from failures of inference. It al
 
 ## Published results
 
-The 100-seed corrected benchmark contains **4,800 E01 runs and 9,000 S01 runs**. Raw records, aggregate summaries and the browser-side integrity checker are available in the [live dashboard](https://meistro57.github.io/CosmicLab/).
+The 100-seed benchmark contains **4,800 E01 runs and 12,000 S01 runs** (four encodings), and it passes the leakage canary. Raw records, aggregate summaries and the browser-side integrity checker are available in the [live dashboard](https://meistro57.github.io/CosmicLab/).
 
 | Capability | Release |
 |---|---|
 | Exact finite-state distinguishability oracle and reproducible learning benchmark | v1.0.0 |
 | Full-action equivalence verification, access-limited outcome and equal-width ternary control | v1.1.0 |
 | Optional batched CUDA execution and recorded device provenance | v1.2.0 |
+| Batched-path leak fixed, regression tests, leakage canary, encoding-neutral control, practical-equivalence verdicts, noise-floor-adjusted E01 failures | v2.0.0 |
 
-The v1.2.0 [release notes](CHANGELOG.md) report agreement between CPU and GPU S01 summaries across all 30 cells, with a maximum numerical difference of 2.2e-16 and approximately 1.1× speed-up on an RTX A5000. This workload is launch-bound; GPU acceleration is an option, not a claim of universal speed-up.
+> **Correction (v2.0.0).** The v1.2.0 batched/CUDA path reused seed 0's labels and test split for every seed, which leaked test data into training. Its CPU/GPU agreement claim is withdrawn, and any results produced with `--device cuda` before v2.0.0 are invalid. The published 100-seed results always came from the CPU reference path and are unaffected. `tests/test_harness.py` now checks that the two paths agree. See the [changelog](CHANGELOG.md).
 
 ## The idea
 
@@ -49,7 +50,7 @@ Every simulated world comes with an answer key the investigator never sees. That
 | Outcome | Meaning |
 |---|---|
 | **Resolved** | The agent identified the true world with ≥95% confidence. |
-| **Agent failure** | The truth was knowable, but the investigator didn't get there. That's a limit of method. |
+| **Agent failure** | The truth was knowable, but the investigator didn't get there. Part of any failure rate is sensor noise, so each cell also reports the Bayes ideal observer's rate (the noise floor) and the agent's **excess** over it. Only the excess is a limit of method. |
 | **Access limited** | Knowable in principle, but not with the actions this particular agent was allowed. A limit of the agent's access, not of the world. |
 | **Proven equivalent** | An exact oracle shows no experiment through this sensor can *ever* tell, whatever actions you take. That's a limit of the world or its sensors. |
 
@@ -57,7 +58,7 @@ Equivalence is judged against the **full action set**, never against the policy 
 
 ## Experiments
 
-**E01 Embedded Observer.** Worlds are small hidden finite-state machines (actions in, a 2-bit observation out). For any pair of worlds and any sensor setup, a product-automaton search decides whether they can be told apart in principle, and finds the shortest experiment that proves it. Two agents are tested: an ideal Bayesian observer and a weaker frequency-counting heuristic. They work under three action policies (passive, random, designed) and two sensors (low bit only, full).
+**E01 Embedded Observer.** Worlds are small hidden finite-state machines (actions in, a 2-bit observation out). For any pair of worlds and any sensor setup, a product-automaton search decides whether they can be told apart in principle, and finds the shortest experiment that proves it. Two agents are tested: an ideal Bayesian observer and a weaker frequency-counting heuristic. They work under three action policies (passive, random, designed) and two sensors (low bit only, full). `designed` is oracle-assisted: it is handed the shortest distinguishing experiment, so it is an upper bound on what intervention can do, not a strategy an agent discovered.
 
 World pair types:
 - `control_distinct`: unrelated worlds (positive control)
@@ -65,7 +66,11 @@ World pair types:
 - `passive_hidden`: differs only when you act ("poke")
 - `sensor_hidden`: differs only in the high observation bit
 
-**S01 Project Setun.** Binary (10-bit two's complement) vs balanced ternary (6 trits) over the same 729 integers, using the same learners (linear and MLP), seeds, splits and initialisation. A third encoding, `ternary_padded`, is balanced ternary zero-padded out to binary's 20 input columns. It is the equal-dimension control: if ternary's wins survive padding, they were never buying anything from the wider input. Tasks: `is_even`, `div_by_3`, `is_positive`, `middle_third`, and a `random_rule` null control. Predictions are fixed in the code before running, and misses are reported.
+**S01 Project Setun.** Binary (10-bit two's complement) vs balanced ternary (6 trits) over the same 729 integers, using the same learners (linear and MLP), seeds, splits and initialisation. Two controls:
+- `ternary_padded` is ternary plus two all-zero columns (20 inputs). All-zero columns get zero gradient, so this only rules out input *width*.
+- `shuffled` is the **encoding-neutral reference**: each integer gets a random, distinct 10-bit code. It has the same width and information as binary but no arithmetic structure, so it shows what a learner gets from memorisation alone.
+
+Verdicts use a region of practical equivalence (`--rope`, default ±0.01 accuracy). A difference counts only if its whole 95% CI clears it, because with thousands of seeds every interval is tiny and "excludes zero" stops meaning anything. Random-rule labels double as a **leakage canary**: held-out accuracy must sit at 0.5, or the run fails. Tasks: `is_even`, `div_by_3`, `is_positive`, `middle_third`, and a `random_rule` null control. Predictions are fixed in the code before running, and misses are reported.
 
 - H0: lossless recoding alone gives no intrinsic information advantage.
 - H1: representation interacts with a constrained learner's inductive bias.
@@ -77,6 +82,8 @@ python3 -m pip install -r requirements.txt
 python3 cosmic_lab.py                # both experiments, 30 seeds
 python3 cosmic_lab.py --seeds 100    # the published run
 python3 cosmic_lab.py --only e01     # or s01
+python3 cosmic_lab.py --batched      # lockstep S01 path on CPU (faster)
+python3 tests/test_harness.py        # regression tests (or: python3 -m pytest tests/)
 ```
 
 For a compatible NVIDIA CUDA 12 environment, install the optional GPU dependencies and select CUDA explicitly:
