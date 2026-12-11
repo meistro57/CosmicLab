@@ -5,6 +5,8 @@
 <p align="center">
   <a href="https://meistro57.github.io/CosmicLab/"><img src="https://img.shields.io/badge/Live_lab-Explore_results-087f8c?style=flat-square" alt="Live lab"></a>
   <img src="https://img.shields.io/badge/Python-NumPy-3776AB?style=flat-square" alt="Python and NumPy">
+  <img src="https://img.shields.io/badge/CUDA-Optional-76b900?style=flat-square" alt="Optional CUDA">
+  <a href="https://github.com/meistro57/CosmicLab/releases"><img src="https://img.shields.io/github/v/tag/meistro57/CosmicLab?style=flat-square&label=Release" alt="Latest release tag"></a>
   <img src="https://img.shields.io/badge/Research-Experimental-d97706?style=flat-square" alt="Experimental research">
 </p>
 
@@ -14,7 +16,7 @@
 
 > How can an intelligence distinguish limitations of reality from limitations of its own means of investigating reality?
 
-**[Open the live laboratory dashboard](https://meistro57.github.io/CosmicLab/)** · [Experiments](#experiments) · [Run it](#run-it) · [Scope](#scope)
+**[Open the live laboratory dashboard](https://meistro57.github.io/CosmicLab/)** · [Experiments](#experiments) · [Run it](#run-it) · [Results](#published-results) · [Releases](https://github.com/meistro57/CosmicLab/releases) · [Scope](#scope)
 
 ## From philosophy to experiments
 
@@ -27,6 +29,18 @@ The laboratory separates limits of observation from failures of inference. It al
 | E01 · Embedded Observer | Can an observer distinguish competing hidden worlds? | Implemented |
 | S01 · Project Setun | Does binary or balanced ternary encoding change learning performance? | Implemented |
 | S02 · Hybrid representations | Can multiple encodings improve discovery under matched resource budgets? | Proposed |
+
+## Published results
+
+The 100-seed corrected benchmark contains **4,800 E01 runs and 9,000 S01 runs**. Raw records, aggregate summaries and the browser-side integrity checker are available in the [live dashboard](https://meistro57.github.io/CosmicLab/).
+
+| Capability | Release |
+|---|---|
+| Exact finite-state distinguishability oracle and reproducible learning benchmark | v1.0.0 |
+| Full-action equivalence verification, access-limited outcome and equal-width ternary control | v1.1.0 |
+| Optional batched CUDA execution and recorded device provenance | v1.2.0 |
+
+The v1.2.0 [release notes](CHANGELOG.md) report agreement between CPU and GPU S01 summaries across all 30 cells, with a maximum numerical difference of 2.2e-16 and approximately 1.1× speed-up on an RTX A5000. This workload is launch-bound; GPU acceleration is an option, not a claim of universal speed-up.
 
 ## The idea
 
@@ -59,11 +73,20 @@ World pair types:
 ## Run it
 
 ```bash
-pip install numpy
+python3 -m pip install -r requirements.txt
 python3 cosmic_lab.py                # both experiments, 30 seeds
 python3 cosmic_lab.py --seeds 100    # the published run
 python3 cosmic_lab.py --only e01     # or s01
 ```
+
+For a compatible NVIDIA CUDA 12 environment, install the optional GPU dependencies and select CUDA explicitly:
+
+```bash
+python3 -m pip install -r requirements_GPU.txt
+python3 cosmic_lab.py --only s01 --device cuda
+```
+
+CPU remains the default. See the [changelog](CHANGELOG.md) for CUDA dependency notes and benchmark limitations.
 
 Results go to `results/`: `e01_runs.csv`, `s01_runs.csv`, `summary.json`, `summary.md`.
 
@@ -77,6 +100,19 @@ python3 -m http.server 8000
 ```
 
 Browsers won't let a page opened by double-click read neighbouring files. If you open it that way, drag the four result files onto the page. Use `?dir=some/other/folder/` to point it at another run. The **Integrity** section recomputes `summary.json` from the raw CSVs and flags any mismatch.
+
+## How to explore the laboratory
+
+1. Open the [live dashboard](https://meistro57.github.io/CosmicLab/) and examine E01 outcomes by sensor, action policy and learner.
+2. Compare S01 accuracy across number representations, including the padded ternary control and random-rule baseline.
+3. Inspect the integrity section, raw CSVs and run provenance before drawing conclusions.
+4. Reproduce a run locally, vary one experimental condition at a time, and report negative results as readily as positive ones.
+
+## Next research questions
+
+S02 is a proposal, not a published result: compare binary-only, ternary-only and hybrid representations using matched training data, parameter budgets and compute budgets. Include tasks favouring each encoding, mixed tasks and null controls. A learned fusion or gating mechanism must be tested against equally capable single-representation baselines.
+
+A separate proposed extension investigates how new sensor access or interventions can resolve ambiguity without supplying the observer with the answer. The distinction between unknown, inaccessible and observationally equivalent remains central.
 
 ## Research principles
 
