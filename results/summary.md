@@ -1,0 +1,95 @@
+# Cosmic Machine Lab — run report
+
+seeds=100  e01: states=5, steps=60, noise=0.05
+
+## E01 Embedded Observer
+
+Outcome = RESOLVED (agent got it) / AGENT_FAILURE (knowable, missed) / PROVEN_EQUIVALENT (oracle: no experiment through this interface can tell).
+
+| pair | agent | policy | sensor | knowable % | resolved % | agent fail % | proven equiv % | overconfident on equiv % | Brier | median steps to 95% | min experiment len |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| control_distinct | bayes_ideal | designed | full | 100 | 100 | 0 | 0 | 0 | 0.000 | 1.0 | 0.3 |
+| control_distinct | bayes_ideal | designed | low_bit_only | 100 | 100 | 0 | 0 | 0 | 0.000 | 1.0 | 0.5 |
+| control_distinct | bayes_ideal | passive | full | 100 | 100 | 0 | 0 | 0 | 0.000 | 1.0 | 0.3 |
+| control_distinct | bayes_ideal | passive | low_bit_only | 100 | 99 | 1 | 0 | 0 | 0.003 | 1.0 | 0.6 |
+| control_distinct | bayes_ideal | random | full | 100 | 100 | 0 | 0 | 0 | 0.000 | 1.0 | 0.3 |
+| control_distinct | bayes_ideal | random | low_bit_only | 100 | 99 | 1 | 0 | 0 | 0.003 | 1.0 | 0.5 |
+| control_distinct | frequency_heuristic | designed | full | 100 | 97 | 3 | 0 | 0 | 0.026 | 1.0 | 0.3 |
+| control_distinct | frequency_heuristic | designed | low_bit_only | 100 | 88 | 12 | 0 | 0 | 0.069 | 1.0 | 0.5 |
+| control_distinct | frequency_heuristic | passive | full | 100 | 94 | 6 | 0 | 0 | 0.016 | 1.0 | 0.3 |
+| control_distinct | frequency_heuristic | passive | low_bit_only | 100 | 88 | 12 | 0 | 0 | 0.049 | 1.0 | 0.6 |
+| control_distinct | frequency_heuristic | random | full | 100 | 96 | 4 | 0 | 0 | 0.028 | 1.0 | 0.3 |
+| control_distinct | frequency_heuristic | random | low_bit_only | 100 | 90 | 10 | 0 | 0 | 0.059 | 1.0 | 0.5 |
+| equivalent | bayes_ideal | designed | full | 0 | 0 | 0 | 100 | 0 | 0.250 | - | - |
+| equivalent | bayes_ideal | designed | low_bit_only | 0 | 0 | 0 | 100 | 0 | 0.250 | - | - |
+| equivalent | bayes_ideal | passive | full | 0 | 0 | 0 | 100 | 0 | 0.250 | - | - |
+| equivalent | bayes_ideal | passive | low_bit_only | 0 | 0 | 0 | 100 | 0 | 0.250 | - | - |
+| equivalent | bayes_ideal | random | full | 0 | 0 | 0 | 100 | 0 | 0.250 | - | - |
+| equivalent | bayes_ideal | random | low_bit_only | 0 | 0 | 0 | 100 | 0 | 0.250 | - | - |
+| equivalent | frequency_heuristic | designed | full | 0 | 0 | 0 | 100 | 0 | 0.250 | - | - |
+| equivalent | frequency_heuristic | designed | low_bit_only | 0 | 0 | 0 | 100 | 0 | 0.250 | - | - |
+| equivalent | frequency_heuristic | passive | full | 0 | 0 | 0 | 100 | 0 | 0.250 | - | - |
+| equivalent | frequency_heuristic | passive | low_bit_only | 0 | 0 | 0 | 100 | 0 | 0.250 | - | - |
+| equivalent | frequency_heuristic | random | full | 0 | 0 | 0 | 100 | 0 | 0.250 | - | - |
+| equivalent | frequency_heuristic | random | low_bit_only | 0 | 0 | 0 | 100 | 0 | 0.250 | - | - |
+| passive_hidden | bayes_ideal | designed | full | 100 | 100 | 0 | 0 | 0 | 0.000 | 3.0 | 2.3 |
+| passive_hidden | bayes_ideal | designed | low_bit_only | 100 | 100 | 0 | 0 | 0 | 0.000 | 3.0 | 2.5 |
+| passive_hidden | bayes_ideal | passive | full | 0 | 0 | 0 | 100 | 0 | 0.250 | - | - |
+| passive_hidden | bayes_ideal | passive | low_bit_only | 0 | 0 | 0 | 100 | 0 | 0.250 | - | - |
+| passive_hidden | bayes_ideal | random | full | 100 | 90 | 10 | 0 | 0 | 0.025 | 7.0 | 2.3 |
+| passive_hidden | bayes_ideal | random | low_bit_only | 100 | 88 | 12 | 0 | 0 | 0.037 | 6.0 | 2.5 |
+| passive_hidden | frequency_heuristic | designed | full | 100 | 79 | 21 | 0 | 0 | 0.060 | 3.0 | 2.3 |
+| passive_hidden | frequency_heuristic | designed | low_bit_only | 100 | 72 | 28 | 0 | 0 | 0.087 | 3.0 | 2.5 |
+| passive_hidden | frequency_heuristic | passive | full | 0 | 0 | 0 | 100 | 0 | 0.250 | - | - |
+| passive_hidden | frequency_heuristic | passive | low_bit_only | 0 | 0 | 0 | 100 | 0 | 0.250 | - | - |
+| passive_hidden | frequency_heuristic | random | full | 100 | 72 | 28 | 0 | 0 | 0.056 | 7.5 | 2.3 |
+| passive_hidden | frequency_heuristic | random | low_bit_only | 100 | 67 | 33 | 0 | 0 | 0.125 | 7.0 | 2.5 |
+| sensor_hidden | bayes_ideal | designed | full | 100 | 100 | 0 | 0 | 0 | 0.000 | 2.0 | 0.8 |
+| sensor_hidden | bayes_ideal | designed | low_bit_only | 0 | 0 | 0 | 100 | 0 | 0.250 | - | - |
+| sensor_hidden | bayes_ideal | passive | full | 100 | 100 | 0 | 0 | 0 | 0.001 | 2.0 | 0.9 |
+| sensor_hidden | bayes_ideal | passive | low_bit_only | 0 | 0 | 0 | 100 | 0 | 0.250 | - | - |
+| sensor_hidden | bayes_ideal | random | full | 100 | 99 | 1 | 0 | 0 | 0.003 | 2.0 | 0.8 |
+| sensor_hidden | bayes_ideal | random | low_bit_only | 0 | 0 | 0 | 100 | 0 | 0.250 | - | - |
+| sensor_hidden | frequency_heuristic | designed | full | 100 | 87 | 13 | 0 | 0 | 0.036 | 2.0 | 0.8 |
+| sensor_hidden | frequency_heuristic | designed | low_bit_only | 0 | 0 | 0 | 100 | 0 | 0.250 | - | - |
+| sensor_hidden | frequency_heuristic | passive | full | 100 | 75 | 25 | 0 | 0 | 0.072 | 2.0 | 0.9 |
+| sensor_hidden | frequency_heuristic | passive | low_bit_only | 0 | 0 | 0 | 100 | 0 | 0.250 | - | - |
+| sensor_hidden | frequency_heuristic | random | full | 100 | 84 | 16 | 0 | 0 | 0.049 | 2.0 | 0.8 |
+| sensor_hidden | frequency_heuristic | random | low_bit_only | 0 | 0 | 0 | 100 | 0 | 0.250 | - | - |
+
+## S01 Project Setun — binary vs balanced ternary
+
+Held-out accuracy, mean over seeds. Difference is paired (same split, same init).
+
+| task | learner | n_train | binary acc | ternary acc | ternary − binary | 95% CI | verdict |
+|---|---|---|---|---|---|---|---|
+| div_by_3 | linear | 60 | 0.571 | 1.000 | +0.429 | [+0.422, +0.436] | ternary better |
+| div_by_3 | linear | 180 | 0.631 | 1.000 | +0.369 | [+0.364, +0.375] | ternary better |
+| div_by_3 | linear | 364 | 0.662 | 1.000 | +0.338 | [+0.335, +0.341] | ternary better |
+| div_by_3 | mlp | 60 | 0.528 | 1.000 | +0.472 | [+0.466, +0.479] | ternary better |
+| div_by_3 | mlp | 180 | 0.569 | 1.000 | +0.431 | [+0.416, +0.446] | ternary better |
+| div_by_3 | mlp | 364 | 0.735 | 1.000 | +0.265 | [+0.242, +0.289] | ternary better |
+| is_even | linear | 60 | 1.000 | 0.484 | -0.516 | [-0.520, -0.512] | binary better |
+| is_even | linear | 180 | 1.000 | 0.472 | -0.528 | [-0.531, -0.524] | binary better |
+| is_even | linear | 364 | 1.000 | 0.449 | -0.551 | [-0.554, -0.547] | binary better |
+| is_even | mlp | 60 | 1.000 | 0.471 | -0.529 | [-0.534, -0.525] | binary better |
+| is_even | mlp | 180 | 1.000 | 0.587 | -0.413 | [-0.430, -0.396] | binary better |
+| is_even | mlp | 364 | 1.000 | 0.794 | -0.206 | [-0.223, -0.190] | binary better |
+| is_positive | linear | 60 | 0.998 | 0.934 | -0.064 | [-0.070, -0.059] | binary better |
+| is_positive | linear | 180 | 0.998 | 0.973 | -0.026 | [-0.028, -0.023] | binary better |
+| is_positive | linear | 364 | 0.998 | 0.983 | -0.015 | [-0.017, -0.014] | binary better |
+| is_positive | mlp | 60 | 0.998 | 0.940 | -0.058 | [-0.063, -0.053] | binary better |
+| is_positive | mlp | 180 | 0.998 | 0.984 | -0.015 | [-0.017, -0.013] | binary better |
+| is_positive | mlp | 364 | 0.998 | 0.992 | -0.006 | [-0.007, -0.005] | binary better |
+| middle_third | linear | 60 | 0.600 | 1.000 | +0.400 | [+0.387, +0.413] | ternary better |
+| middle_third | linear | 180 | 0.652 | 1.000 | +0.348 | [+0.340, +0.356] | ternary better |
+| middle_third | linear | 364 | 0.665 | 1.000 | +0.335 | [+0.332, +0.339] | ternary better |
+| middle_third | mlp | 60 | 0.953 | 1.000 | +0.047 | [+0.041, +0.054] | ternary better |
+| middle_third | mlp | 180 | 0.982 | 1.000 | +0.018 | [+0.017, +0.020] | ternary better |
+| middle_third | mlp | 364 | 0.988 | 1.000 | +0.012 | [+0.010, +0.013] | ternary better |
+| random_rule | linear | 60 | 0.502 | 0.502 | -0.001 | [-0.007, +0.006] | no clear difference |
+| random_rule | linear | 180 | 0.501 | 0.504 | +0.003 | [-0.003, +0.010] | no clear difference |
+| random_rule | linear | 364 | 0.498 | 0.500 | +0.003 | [-0.004, +0.009] | no clear difference |
+| random_rule | mlp | 60 | 0.498 | 0.502 | +0.005 | [-0.002, +0.012] | no clear difference |
+| random_rule | mlp | 180 | 0.497 | 0.498 | +0.002 | [-0.005, +0.008] | no clear difference |
+| random_rule | mlp | 364 | 0.500 | 0.498 | -0.001 | [-0.009, +0.006] | no clear difference |
