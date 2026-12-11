@@ -1,0 +1,28 @@
+# CosmicLab - GPU dependencies
+#
+#   pip install -r requirements_GPU.txt
+#
+# This is the CUDA variant of requirements.txt. It pulls in numpy as well, so
+# you do not need to install both files.
+
+numpy>=1.24
+
+# CuPy for --device cuda.
+#
+# The [ctk] extra is not optional in practice. A machine with only the NVIDIA
+# *driver* installed (no CUDA toolkit) has libcuda.so but not cuBLAS and not the
+# runtime headers. CuPy then fails at the first matmul with
+# "No such file: libcublasLt.so.12", or fails to JIT with
+# "Failed to find CUDA headers". [ctk] pulls those in as wheels.
+#
+# cupy-cuda12x works on any CUDA 12.x or 13.x driver: the wheel is built against
+# CUDA 12 and CUDA is forward-compatible, so a 13.2 driver runs it fine. This
+# was tested on an RTX A5000 with driver 595 / CUDA 13.2 runtime.
+#
+# If you are on an older CUDA 11.x driver instead, swap this line for:
+#   cupy-cuda11x[ctk]
+cupy-cuda12x[ctk]>=14.0
+
+# Note: --device cuda is genuinely optional. On this workload it buys about
+# 1.1x (see README / summary.json device block); the CPU path is the default
+# and needs only numpy.
