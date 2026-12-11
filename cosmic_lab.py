@@ -1000,6 +1000,26 @@ def prior_canary(rows, tol=0.05):
             # demanding more than the learner can give. A propagated leak still
             # fails: measured effect of a uniform +0.10 leak is ~0.09-0.12 in
             # mean_prob, which clears CALIB.
+            #
+            # KNOWN FALSE-RED CONDITION, stated rather than pre-emptively tuned:
+            # at this prior the binomial term is already below CALIB at n=365
+            # (0.0471 vs 0.0515; crossing is n~365, k=2 by construction), so CALIB
+            # dominates the tolerance across the whole range this harness runs
+            # and total tolerance narrows with n (0.0986 at n=365 -> 0.0716 at
+            # n=2000). A correctly-behaving model CAN go red here if its own
+            # calibration error exceeds CALIB -- e.g. a prior near 0.5 or a wider
+            # split. The fix is a failing case demonstrating that, then tie the
+            # allowance to n; do not raise it to make a run pass.
+            #
+            # PARTITION WITH prior_reported, so nobody later merges the two:
+            # base_rate compares two quantities COMPUTED IN THIS RUN (model output
+            # vs the slice it was scored on), so it catches model/encoder leaks
+            # but would agree with itself if score() were handed the wrong slice.
+            # prior_reported compares a row field against an INDEPENDENT
+            # regeneration from seed_plan(), so it catches bookkeeping and slice
+            # errors. Different inputs, different failures; one check cannot do
+            # both jobs because one of them requires a value the run did not
+            # produce.
             CALIB = 0.0515
             if task == "labels_p25":
                 checks.append(dict(base, check="base_rate",
