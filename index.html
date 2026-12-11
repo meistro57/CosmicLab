@@ -59,7 +59,12 @@ section{padding-top:84px;scroll-margin-top:10px}
 .eyebrow{font:500 12px var(--mono);letter-spacing:.16em;color:var(--violet-2);text-transform:uppercase}
 h1{font-family:var(--serif);font-weight:700;font-size:clamp(56px,8vw,104px);line-height:.95;letter-spacing:-.02em;margin:14px 0 22px}
 h1 em,h2 em{font-weight:400;font-style:italic;color:var(--honey)}
-.lead{max-width:640px;color:var(--body);font-size:16.5px}
+.lead{max-width:660px;color:var(--body);font-size:16.5px}
+/* The hero now carries several lead paragraphs. Without an explicit rhythm
+   they stack flush and read as one undifferentiated block. */
+p.lead+p.lead{margin-top:14px}
+p.lead b{color:var(--wax);font-weight:600}
+.lead+.lead:last-of-type{margin-top:18px}
 blockquote{margin:24px 0;max-width:720px;padding:14px 20px;border-left:2px solid var(--violet);background:linear-gradient(90deg,rgba(155,123,234,.12),rgba(155,123,234,.03));
   font-family:var(--serif);font-style:italic;font-size:17px;line-height:1.5;color:var(--wax)}
 blockquote small{display:block;margin-top:6px;font:12px var(--mono);font-style:normal;color:var(--muted)}
@@ -248,9 +253,20 @@ footer{margin-top:80px;padding-top:24px;border-top:1px solid var(--line);font:11
   </div>
   <div class="eyebrow">Cosmic Machine · Live Lab Results</div>
   <h1>Cosmic<br><em>Machine Lab.</em></h1>
-  <p class="lead">Simulated worlds with an answer key the investigator never sees, so every failure can be pinned to its source:
-    the world, the sensors, or the investigator. E01 tests embedded observers, and S01 (Project Setun) tests whether binary or balanced ternary
-    changes what a learner can discover.</p>
+  <p class="lead">What if the greatest limitations on what we can discover are not limitations of reality itself, but limitations of
+    the instruments, mathematical languages, and computational architectures through which we investigate it?</p>
+  <p class="lead">The Cosmic Machine Laboratory is an open experimental research project exploring the relationship between information,
+    observation, representation, and discovery.</p>
+  <p class="lead">Rather than relying solely on humanity's accumulated knowledge, we construct controlled simulated worlds in which the
+    underlying rules are known to the experiment designer but hidden from the investigator. By changing the investigator's sensors,
+    permitted actions, learning methods, and computational representations, we can measure what becomes discoverable, what remains
+    inaccessible, and where our methods fail.</p>
+  <p class="lead">Our <b>Embedded Observer</b> experiments investigate the boundaries of knowledge from within a system.
+    <b>Project Setun</b> explores whether alternative numerical architectures, including binary and balanced ternary, reveal different
+    patterns within identical information.</p>
+  <p class="lead">Our objective is not to prove a predetermined theory about reality or consciousness, but to develop reproducible methods
+    for investigating the limits of discovery itself.</p>
+  <p class="lead"><b>Nobody gets to choose the answer, including us.</b></p>
   <blockquote>How can an intelligence distinguish limitations of reality from limitations of its own means of investigating reality?
     <small>Central research question · Cosmic Machine origin record, rev. 1</small></blockquote>
   <div class="live" id="live"><span class="dot" id="liveDot"></span><b>Loading files…</b></div>
