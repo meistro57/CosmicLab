@@ -251,6 +251,14 @@ footer{margin-top:80px;padding-top:24px;border-top:1px solid var(--line);font:11
     <div class="legend"><span><i style="background:var(--teal)"></i>Binary</span><span><i style="background:var(--honey)"></i>Ternary</span>
       <span><i class="ln" style="border-color:var(--wax)"></i>Linear</span><span><i class="ln" style="border-color:var(--wax);border-top-style:dashed"></i>MLP</span></div>
     <div class="sm" id="curves"></div></div>
+  <div class="panel"><details id="setunHistory"><summary>The machine this experiment is named after</summary>
+    <div class="d" style="margin-top:14px">Setun (Russian: Сетунь) was built at Moscow State University in 1958 under Sergei Sobolev and Nikolay Brusentsov, and manufactured at the Kazan Mathematical Plant. It is the first modern computer to run on balanced ternary — trits valued −1, 0 and +1 — rather than binary.</div>
+    <div class="d">Five decades of lore compress into one line: fifty Setuns were built between 1959 and 1965, then production was halted. Between 1965 and 1970 Moscow State University brought in a regular binary machine. By the accounting of Brusentsov's own team, that replacement performed about equally well while costing roughly 2.5 times as much. In 1970 the lineage continued with the Setun-70, whose hardware implemented Dijkstra's structured programming and a short instruction set reached independently of RISC thinking.</div>
+    <blockquote>Balanced ternary has a property binary lacks: a negation is a digit swap, and rounding is truncation. Setun did not win on elegance. It lost on an ecosystem.
+      <small>Why this appears in a machine-learning experiment</small></blockquote>
+    <div class="d">S01 does not test Setun hardware, and nothing below should be read as a claim about whether that computer was a good idea. It asks a narrower and testable question: when the same information is recoded losslessly, does a constrained learner find it any easier? The honest answer from these runs is task-shaped — each encoding wins where its last digit happens to encode the answer — which is a statement about inductive bias, not about trits having intrinsic magic.</div>
+    <div class="sm" style="margin-top:10px">Sources: Wikipedia, “Setun”; N. P. Brusentsov et al., <em>The Setun Ternary Computer</em></div>
+  </details></div>
 </section>
 
 <section id="verdicts">
@@ -288,7 +296,7 @@ const FILES = {
   e01:{name:"e01_runs.csv", label:"e01_runs.csv"},
   s01:{name:"s01_runs.csv", label:"s01_runs.csv"},
 };
-const OUT = {RESOLVED:"#7dd3c0", AGENT_FAILURE:"#f59e8b", PROVEN_EQUIVALENT:"#9b7bea"};
+const OUT = {RESOLVED:"#7dd3c0", AGENT_FAILURE:"#f59e8b", ACCESS_LIMITED:"#ffd27a", PROVEN_EQUIVALENT:"#9b7bea"};
 const PAIRS = {
   control_distinct:["Unrelated worlds","positive control, knowable by watching"],
   equivalent:["Same outside, different inside","split hidden state, provably identical"],
@@ -454,11 +462,11 @@ function renderMatrix(){
     h+=`<div class="mr"><b>${PAIRS[pr][0]}</b><small>${PAIRS[pr][1]}</small></div>`;
     for(const[a,p,s]of combos){
       const rs=D.e01.filter(r=>r.pair===pr&&r.agent===a&&r.policy===p&&r.sensor===s),n=rs.length||1;
-      const c={RESOLVED:0,AGENT_FAILURE:0,PROVEN_EQUIVALENT:0};rs.forEach(r=>c[r.outcome]++);
+      const c={RESOLVED:0,AGENT_FAILURE:0,ACCESS_LIMITED:0,PROVEN_EQUIVALENT:0};rs.forEach(r=>{if(r.outcome in c)c[r.outcome]++;});
       const on=(filt.agent==="all"||filt.agent===a)&&(filt.policy==="all"||filt.policy===p)&&(filt.sensor==="all"||filt.sensor===s);
       const allEq=c.PROVEN_EQUIVALENT===rs.length, lab=allEq?"∅":Math.round(100*c.RESOLVED/n)+"%";
       h+=`<div class="cell${on?"":" dim"}" data-t='${JSON.stringify({pr,a,p,s,c,n:rs.length})}'>`+
-        ["RESOLVED","AGENT_FAILURE","PROVEN_EQUIVALENT"].map(o=>`<div class="s" style="height:${100*c[o]/n}%;background:linear-gradient(180deg,${OUT[o]},${OUT[o]}aa)"></div>`).join("")+
+        ["RESOLVED","AGENT_FAILURE","ACCESS_LIMITED","PROVEN_EQUIVALENT"].map(o=>`<div class="s" style="height:${100*c[o]/n}%;background:linear-gradient(180deg,${OUT[o]},${OUT[o]}aa)"></div>`).join("")+
         `<div class="p${allEq?" lt":""}">${lab}</div></div>`;
     }
   }

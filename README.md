@@ -36,7 +36,10 @@ Every simulated world comes with an answer key the investigator never sees. That
 |---|---|
 | **Resolved** | The agent identified the true world with ≥95% confidence. |
 | **Agent failure** | The truth was knowable, but the investigator didn't get there. That's a limit of method. |
-| **Proven equivalent** | An exact oracle shows no experiment through this interface can ever tell. That's a limit of the world or its sensors. |
+| **Access limited** | Knowable in principle, but not with the actions this particular agent was allowed. A limit of the agent's access, not of the world. |
+| **Proven equivalent** | An exact oracle shows no experiment through this sensor can *ever* tell, whatever actions you take. That's a limit of the world or its sensors. |
+
+Equivalence is judged against the **full action set**, never against the policy under test. An agent that is only allowed to watch must not be credited with a proof that watching is all there is — that would collapse "reality limits" and "investigator limits" into the one bucket E01 exists to separate.
 
 ## Experiments
 
@@ -48,7 +51,7 @@ World pair types:
 - `passive_hidden`: differs only when you act ("poke")
 - `sensor_hidden`: differs only in the high observation bit
 
-**S01 Project Setun.** Binary (10-bit two's complement) vs balanced ternary (6 trits) over the same 729 integers, using the same learners (linear and MLP), seeds, splits and initialisation. Tasks: `is_even`, `div_by_3`, `is_positive`, `middle_third`, and a `random_rule` null control. Predictions are fixed in the code before running, and misses are reported.
+**S01 Project Setun.** Binary (10-bit two's complement) vs balanced ternary (6 trits) over the same 729 integers, using the same learners (linear and MLP), seeds, splits and initialisation. A third encoding, `ternary_padded`, is balanced ternary zero-padded out to binary's 20 input columns. It is the equal-dimension control: if ternary's wins survive padding, they were never buying anything from the wider input. Tasks: `is_even`, `div_by_3`, `is_positive`, `middle_third`, and a `random_rule` null control. Predictions are fixed in the code before running, and misses are reported.
 
 - H0: lossless recoding alone gives no intrinsic information advantage.
 - H1: representation interacts with a constrained learner's inductive bias.

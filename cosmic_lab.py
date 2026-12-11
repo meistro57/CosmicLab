@@ -309,6 +309,9 @@ def run_episode(rng, wa, wb, truth, agent_cls, policy_name, sensor, T, eps):
     policy, allowed = POLICIES[policy_name]
     mask = SENSORS[sensor]
     distinguishable, plan = oracle(wa, wb, allowed, mask)
+    # Ground truth for the label: can ANY experiment through this sensor separate
+    # them? Independent of what this particular agent is allowed to do.
+    truly_equiv, _ = oracle(wa, wb, (0, 1), mask)
     world = (wa, wb)[truth]
     s = world.start
     agent = agent_cls(wa, wb, mask, eps)
@@ -324,7 +327,11 @@ def run_episode(rng, wa, wb, truth, agent_cls, policy_name, sensor, T, eps):
     p_a = agent.p_a()
     p_true = p_a if truth == 0 else 1 - p_a
     if not distinguishable:
-        outcome = "PROVEN_EQUIVALENT"
+        # "proven equivalent" must mean the WORLD cannot be told apart, not that
+        # this policy failed to. Otherwise reality-limits and investigator-limits
+        # get collapsed into one bucket, which is the exact thing E01 exists to separate.
+        outcome = ("PROVEN_EQUIVALENT" if not truly_equiv
+                   else "ACCESS_LIMITED")
     elif p_true >= CONF:
         outcome = "RESOLVED"
     else:
@@ -336,7 +343,7 @@ def run_episode(rng, wa, wb, truth, agent_cls, policy_name, sensor, T, eps):
         "brier": (1 - p_true) ** 2,
         "steps_to_95": steps_to_conf,
         "outcome": outcome,
-        "overconfident_on_equivalent": (not distinguishable) and max(p_a, 1 - p_a) >= CONF,
+        "overconfident_on_equivalent": (not truly_equiv) and max(p_a, 1 - p_a) >= CONF,
     }
 
 
@@ -375,6 +382,7 @@ def summarize_e01(rows):
             "pct_resolved": 100 * sum(r["outcome"] == "RESOLVED" for r in rs) / n,
             "pct_agent_failure": 100 * sum(r["outcome"] == "AGENT_FAILURE" for r in rs) / n,
             "pct_proven_equivalent": 100 * sum(r["outcome"] == "PROVEN_EQUIVALENT" for r in rs) / n,
+            "pct_access_limited": 100 * sum(r["outcome"] == "ACCESS_LIMITED" for r in rs) / n,
             "pct_overconfident_on_equivalent": 100 * sum(r["overconfident_on_equivalent"] for r in rs) / n,
             "mean_brier": float(np.mean([r["brier"] for r in rs])),
             "median_steps_to_95": (float(np.median(steps)) if steps else None),
@@ -425,14 +433,20 @@ def self_test_encodings():
 
 
 def encode(xs, scheme):
-    """One-hot per digit. Binary: 10 digits x 2 = 20 inputs. Ternary: 6 x 3 = 18."""
+    """One-hot per digit. Binary: 10 digits x 2 = 20 inputs. Ternary: 6 x 3 = 18.
+
+    'ternary_padded' is the equal-dimension control: same balanced-ternary
+    content, zero-padded out to binary's 20 columns. Any ternary advantage
+    that survives this was never buying it from input width.
+    """
     rows = []
     for x in xs:
         if scheme == "binary":
             ds, k, off = to_twos_complement(int(x)), 2, 0
         else:
             ds, k, off = to_balanced_ternary(int(x)), 3, 1
-        v = np.zeros(len(ds) * k)
+        width = 20 if scheme == "ternary_padded" else len(ds) * k
+        v = np.zeros(width)
         for i, d in enumerate(ds):
             v[i * k + d + off] = 1
         rows.append(v)
@@ -508,7 +522,7 @@ LEARNERS = {"linear": train_logreg, "mlp": train_mlp}
 
 def run_s01(seeds, train_frac=0.5, sample_sizes=(60, 180, 364)):
     self_test_encodings()
-    Xs = {s: encode(RANGE, s) for s in ("binary", "ternary")}
+    Xs = {s: encode(RANGE, s) for s in ("binary", "ternary", "ternary_padded")}
     rows = []
     for seed in range(seeds):
         trng = np.random.default_rng([seed, 1])
@@ -520,7 +534,7 @@ def run_s01(seeds, train_frac=0.5, sample_sizes=(60, 180, 364)):
             for n_train in sample_sizes:
                 tr = perm[:n_train]
                 for learner_name, train in LEARNERS.items():
-                    for scheme in ("binary", "ternary"):
+                    for scheme in ("binary", "ternary", "ternary_padded"):
                         lrng = np.random.default_rng([seed, 2])   # identical init stream
                         model = train(Xs[scheme][tr], y[tr], lrng)
                         p = model(Xs[scheme][test_idx])
@@ -542,7 +556,7 @@ def summarize_s01(rows):
     keys = sorted({(r["task"], r["learner"], r["n_train"]) for r in rows})
     for task, learner, n in keys:
         cell = {}
-        for scheme in ("binary", "ternary"):
+        for scheme in ("binary", "ternary", "ternary_padded"):
             rs = [r for r in rows if (r["task"], r["learner"], r["n_train"], r["encoding"])
                   == (task, learner, n, scheme)]
             accs = np.array([r["test_acc"] for r in rs])
@@ -562,6 +576,17 @@ def summarize_s01(rows):
         cell["diff_95ci"] = [float(d.mean() - 1.96 * se), float(d.mean() + 1.96 * se)]
         cell["verdict"] = ("ternary better" if cell["diff_95ci"][0] > 0 else
                            "binary better" if cell["diff_95ci"][1] < 0 else "no clear difference")
+        # Equal-dimension control: ternary zero-padded to binary's 20 inputs.
+        # If this verdict matches the raw one, width was never the explanation.
+        tp = np.array([r["test_acc"] for r in rows if (r["task"], r["learner"], r["n_train"],
+                      r["encoding"]) == (task, learner, n, "ternary_padded")])
+        dp = tp - b
+        sep = dp.std(ddof=1) / np.sqrt(len(dp)) if len(dp) > 1 else float("nan")
+        cell["padded_minus_binary"] = float(dp.mean())
+        cell["padded_diff_95ci"] = [float(dp.mean() - 1.96 * sep), float(dp.mean() + 1.96 * sep)]
+        cell["padded_verdict"] = ("ternary better at equal width" if cell["padded_diff_95ci"][0] > 0 else
+                                  "binary better at equal width" if cell["padded_diff_95ci"][1] < 0 else
+                                  "no clear difference at equal width")
         out[f"{task}|{learner}|n={n}"] = cell
     return out
 
@@ -585,28 +610,33 @@ def report_md(e01, s01, args):
     if e01:
         L += ["## E01 Embedded Observer", "",
               "Outcome = RESOLVED (agent got it) / AGENT_FAILURE (knowable, missed) / "
-              "PROVEN_EQUIVALENT (oracle: no experiment through this interface can tell).", "",
+              "ACCESS_LIMITED (knowable, but not with the actions this agent was allowed) / "
+              "PROVEN_EQUIVALENT (oracle: no experiment through this sensor can EVER tell). "
+              "Equivalence is judged over the full action set, not the agent's policy.", "",
               "| pair | agent | policy | sensor | knowable % | resolved % | agent fail % | "
-              "proven equiv % | overconfident on equiv % | Brier | median steps to 95% | min experiment len |",
-              "|---|---|---|---|---|---|---|---|---|---|---|---|"]
+              "proven equiv % | access limited % | overconfident on equiv % | Brier | median steps to 95% | min experiment len |",
+              "|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
         for k, v in e01.items():
             pair, agent, pol, sen = k.split("|")
             L.append(f"| {pair} | {agent} | {pol} | {sen} | {v['pct_distinguishable']:.0f} | "
                      f"{v['pct_resolved']:.0f} | {v['pct_agent_failure']:.0f} | "
-                     f"{v['pct_proven_equivalent']:.0f} | {v['pct_overconfident_on_equivalent']:.0f} | "
+                     f"{v['pct_proven_equivalent']:.0f} | {v.get('pct_access_limited', 0):.0f} | {v['pct_overconfident_on_equivalent']:.0f} | "
                      f"{v['mean_brier']:.3f} | {v['median_steps_to_95'] if v['median_steps_to_95'] is not None else '-'} | "
                      f"{'-' if v['mean_min_experiment_len'] is None else round(v['mean_min_experiment_len'], 1)} |")
         L.append("")
     if s01:
         L += ["## S01 Project Setun — binary vs balanced ternary", "",
               "Held-out accuracy, mean over seeds. Difference is paired (same split, same init).", "",
-              "| task | learner | n_train | binary acc | ternary acc | ternary − binary | 95% CI | verdict |",
-              "|---|---|---|---|---|---|---|---|"]
+              "| task | learner | n_train | binary acc | ternary acc | T−B | 95% CI | verdict | "
+              "ternary+padded acc | Tpad−B (equal width) | 95% CI | verdict at equal width |",
+              "|---|---|---|---|---|---|---|---|---|---|---|---|"]
         for k, v in s01.items():
             task, learner, n = k.split("|")
             L.append(f"| {task} | {learner} | {n[2:]} | {v['binary']['acc_mean']:.3f} | "
                      f"{v['ternary']['acc_mean']:.3f} | {v['ternary_minus_binary']:+.3f} | "
-                     f"[{v['diff_95ci'][0]:+.3f}, {v['diff_95ci'][1]:+.3f}] | {v['verdict']} |")
+                     f"[{v['diff_95ci'][0]:+.3f}, {v['diff_95ci'][1]:+.3f}] | {v['verdict']} | "
+                     f"{v['ternary_padded']['acc_mean']:.3f} | {v['padded_minus_binary']:+.3f} | "
+                     f"[{v['padded_diff_95ci'][0]:+.3f}, {v['padded_diff_95ci'][1]:+.3f}] | {v['padded_verdict']} |")
         L.append("")
     return "\n".join(L)
 
