@@ -1001,15 +1001,28 @@ def prior_canary(rows, tol=0.05):
             # fails: measured effect of a uniform +0.10 leak is ~0.09-0.12 in
             # mean_prob, which clears CALIB.
             #
+            # TOLERANCE AS IMPLEMENTED: 0.0515 + 2*sqrt(p(1-p)/n).
+            # No crossing is derived here, deliberately. Four people in one
+            # exchange estimated a root of that formula and produced four
+            # different numbers; evaluating it takes one line. The ordering at
+            # the cell under test, computed not argued:
+            #     prior 0.7178, n=365 -> binomial 0.0471  fixed term leads
+            #     prior 0.7534, n=365 -> binomial 0.0451  fixed term leads
+            #     prior 0.5000, n=365 -> binomial 0.0523  BINOMIAL leads
+            # So the fixed allowance leads at the gated cell and does not lead
+            # at a balanced null of the same size. It is wider there, not
+            # narrower: at prior 0.5 the binomial sd is maximal. "CALIB
+            # dominates at every n" is therefore false as a general claim, and
+            # it could only ever be a false RED (the allowance being too tight
+            # to accommodate a legitimately larger binomial term), not a false
+            # green.
+            #
             # KNOWN FALSE-RED CONDITION, stated rather than pre-emptively tuned:
-            # at this prior the binomial term is already below CALIB at n=365
-            # (0.0471 vs 0.0515; crossing is n~365, k=2 by construction), so CALIB
-            # dominates the tolerance across the whole range this harness runs
-            # and total tolerance narrows with n (0.0986 at n=365 -> 0.0716 at
-            # n=2000). A correctly-behaving model CAN go red here if its own
-            # calibration error exceeds CALIB -- e.g. a prior near 0.5 or a wider
-            # split. The fix is a failing case demonstrating that, then tie the
-            # allowance to n; do not raise it to make a run pass.
+            # a correctly-behaving model CAN go red here if its own calibration
+            # error exceeds 0.0515 -- e.g. a different prior, a wider split or a
+            # different architecture. The fix is a failing case demonstrating
+            # that, then tie the allowance to n; do not raise it to make a run
+            # pass.
             #
             # PARTITION WITH prior_reported, so nobody later merges the two:
             # base_rate compares two quantities COMPUTED IN THIS RUN (model output
