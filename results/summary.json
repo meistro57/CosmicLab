@@ -14,6 +14,7 @@
       "pct_resolved": 100.0,
       "pct_agent_failure": 0.0,
       "pct_proven_equivalent": 0.0,
+      "pct_access_limited": 0.0,
       "pct_overconfident_on_equivalent": 0.0,
       "mean_brier": 5.887955613616391e-13,
       "median_steps_to_95": 1.0,
@@ -25,6 +26,7 @@
       "pct_resolved": 100.0,
       "pct_agent_failure": 0.0,
       "pct_proven_equivalent": 0.0,
+      "pct_access_limited": 0.0,
       "pct_overconfident_on_equivalent": 0.0,
       "mean_brier": 7.631024857099812e-08,
       "median_steps_to_95": 1.0,
@@ -36,6 +38,7 @@
       "pct_resolved": 100.0,
       "pct_agent_failure": 0.0,
       "pct_proven_equivalent": 0.0,
+      "pct_access_limited": 0.0,
       "pct_overconfident_on_equivalent": 0.0,
       "mean_brier": 5.01526204938799e-05,
       "median_steps_to_95": 1.0,
@@ -47,6 +50,7 @@
       "pct_resolved": 99.0,
       "pct_agent_failure": 1.0,
       "pct_proven_equivalent": 0.0,
+      "pct_access_limited": 0.0,
       "pct_overconfident_on_equivalent": 0.0,
       "mean_brier": 0.00270022893074082,
       "median_steps_to_95": 1.0,
@@ -58,6 +62,7 @@
       "pct_resolved": 100.0,
       "pct_agent_failure": 0.0,
       "pct_proven_equivalent": 0.0,
+      "pct_access_limited": 0.0,
       "pct_overconfident_on_equivalent": 0.0,
       "mean_brier": 5.887955613616391e-13,
       "median_steps_to_95": 1.0,
@@ -69,6 +74,7 @@
       "pct_resolved": 99.0,
       "pct_agent_failure": 1.0,
       "pct_proven_equivalent": 0.0,
+      "pct_access_limited": 0.0,
       "pct_overconfident_on_equivalent": 0.0,
       "mean_brier": 0.0025000763102485707,
       "median_steps_to_95": 1.0,
@@ -80,6 +86,7 @@
       "pct_resolved": 97.0,
       "pct_agent_failure": 3.0,
       "pct_proven_equivalent": 0.0,
+      "pct_access_limited": 0.0,
       "pct_overconfident_on_equivalent": 0.0,
       "mean_brier": 0.025752952294274226,
       "median_steps_to_95": 1.0,
@@ -91,6 +98,7 @@
       "pct_resolved": 88.0,
       "pct_agent_failure": 12.0,
       "pct_proven_equivalent": 0.0,
+      "pct_access_limited": 0.0,
       "pct_overconfident_on_equivalent": 0.0,
       "mean_brier": 0.06863739161500367,
       "median_steps_to_95": 1.0,
@@ -102,6 +110,7 @@
       "pct_resolved": 94.0,
       "pct_agent_failure": 6.0,
       "pct_proven_equivalent": 0.0,
+      "pct_access_limited": 0.0,
       "pct_overconfident_on_equivalent": 0.0,
       "mean_brier": 0.01562986717408437,
       "median_steps_to_95": 1.0,
@@ -113,6 +122,7 @@
       "pct_resolved": 88.0,
       "pct_agent_failure": 12.0,
       "pct_proven_equivalent": 0.0,
+      "pct_access_limited": 0.0,
       "pct_overconfident_on_equivalent": 0.0,
       "mean_brier": 0.04920464183128065,
       "median_steps_to_95": 1.0,
@@ -124,6 +134,7 @@
       "pct_resolved": 96.0,
       "pct_agent_failure": 4.0,
       "pct_proven_equivalent": 0.0,
+      "pct_access_limited": 0.0,
       "pct_overconfident_on_equivalent": 0.0,
       "mean_brier": 0.028252952294277003,
       "median_steps_to_95": 1.0,
@@ -135,6 +146,7 @@
       "pct_resolved": 90.0,
       "pct_agent_failure": 10.0,
       "pct_proven_equivalent": 0.0,
+      "pct_access_limited": 0.0,
       "pct_overconfident_on_equivalent": 0.0,
       "mean_brier": 0.05851405586605878,
       "median_steps_to_95": 1.0,
@@ -146,6 +158,7 @@
       "pct_resolved": 0.0,
       "pct_agent_failure": 0.0,
       "pct_proven_equivalent": 100.0,
+      "pct_access_limited": 0.0,
       "pct_overconfident_on_equivalent": 0.0,
       "mean_brier": 0.25,
       "median_steps_to_95": null,
@@ -157,6 +170,7 @@
       "pct_resolved": 0.0,
       "pct_agent_failure": 0.0,
       "pct_proven_equivalent": 100.0,
+      "pct_access_limited": 0.0,
       "pct_overconfident_on_equivalent": 0.0,
       "mean_brier": 0.25,
       "median_steps_to_95": null,
@@ -168,6 +182,7 @@
       "pct_resolved": 0.0,
       "pct_agent_failure": 0.0,
       "pct_proven_equivalent": 100.0,
+      "pct_access_limited": 0.0,
       "pct_overconfident_on_equivalent": 0.0,
       "mean_brier": 0.25,
       "median_steps_to_95": null,
@@ -179,6 +194,7 @@
       "pct_resolved": 0.0,
       "pct_agent_failure": 0.0,
       "pct_proven_equivalent": 100.0,
+      "pct_access_limited": 0.0,
       "pct_overconfident_on_equivalent": 0.0,
       "mean_brier": 0.25,
       "median_steps_to_95": null,
@@ -190,6 +206,7 @@
       "pct_resolved": 0.0,
       "pct_agent_failure": 0.0,
       "pct_proven_equivalent": 100.0,
+      "pct_access_limited": 0.0,
       "pct_overconfident_on_equivalent": 0.0,
       "mean_brier": 0.25,
       "median_steps_to_95": null,
@@ -201,6 +218,7 @@
       "pct_resolved": 0.0,
       "pct_agent_failure": 0.0,
       "pct_proven_equivalent": 100.0,
+      "pct_access_limited": 0.0,
       "pct_overconfident_on_equivalent": 0.0,
       "mean_brier": 0.25,
       "median_steps_to_95": null,
@@ -212,6 +230,7 @@
       "pct_resolved": 0.0,
       "pct_agent_failure": 0.0,
       "pct_proven_equivalent": 100.0,
+      "pct_access_limited": 0.0,
       "pct_overconfident_on_equivalent": 0.0,
       "mean_brier": 0.25,
       "median_steps_to_95": null,
@@ -223,6 +242,7 @@
       "pct_resolved": 0.0,
       "pct_agent_failure": 0.0,
       "pct_proven_equivalent": 100.0,
+      "pct_access_limited": 0.0,
       "pct_overconfident_on_equivalent": 0.0,
       "mean_brier": 0.25,
       "median_steps_to_95": null,
@@ -234,6 +254,7 @@
       "pct_resolved": 0.0,
       "pct_agent_failure": 0.0,
       "pct_proven_equivalent": 100.0,
+      "pct_access_limited": 0.0,
       "pct_overconfident_on_equivalent": 0.0,
       "mean_brier": 0.25,
       "median_steps_to_95": null,
@@ -245,6 +266,7 @@
       "pct_resolved": 0.0,
       "pct_agent_failure": 0.0,
       "pct_proven_equivalent": 100.0,
+      "pct_access_limited": 0.0,
       "pct_overconfident_on_equivalent": 0.0,
       "mean_brier": 0.25,
       "median_steps_to_95": null,
@@ -256,6 +278,7 @@
       "pct_resolved": 0.0,
       "pct_agent_failure": 0.0,
       "pct_proven_equivalent": 100.0,
+      "pct_access_limited": 0.0,
       "pct_overconfident_on_equivalent": 0.0,
       "mean_brier": 0.25,
       "median_steps_to_95": null,
@@ -267,6 +290,7 @@
       "pct_resolved": 0.0,
       "pct_agent_failure": 0.0,
       "pct_proven_equivalent": 100.0,
+      "pct_access_limited": 0.0,
       "pct_overconfident_on_equivalent": 0.0,
       "mean_brier": 0.25,
       "median_steps_to_95": null,
@@ -278,6 +302,7 @@
       "pct_resolved": 100.0,
       "pct_agent_failure": 0.0,
       "pct_proven_equivalent": 0.0,
+      "pct_access_limited": 0.0,
       "pct_overconfident_on_equivalent": 0.0,
       "mean_brier": 5.030566657118772e-05,
       "median_steps_to_95": 3.0,
@@ -289,6 +314,7 @@
       "pct_resolved": 100.0,
       "pct_agent_failure": 0.0,
       "pct_proven_equivalent": 0.0,
+      "pct_access_limited": 0.0,
       "pct_overconfident_on_equivalent": 0.0,
       "mean_brier": 0.00012515326211637036,
       "median_steps_to_95": 3.0,
@@ -299,7 +325,8 @@
       "pct_distinguishable": 0.0,
       "pct_resolved": 0.0,
       "pct_agent_failure": 0.0,
-      "pct_proven_equivalent": 100.0,
+      "pct_proven_equivalent": 0.0,
+      "pct_access_limited": 100.0,
       "pct_overconfident_on_equivalent": 0.0,
       "mean_brier": 0.25,
       "median_steps_to_95": null,
@@ -310,7 +337,8 @@
       "pct_distinguishable": 0.0,
       "pct_resolved": 0.0,
       "pct_agent_failure": 0.0,
-      "pct_proven_equivalent": 100.0,
+      "pct_proven_equivalent": 0.0,
+      "pct_access_limited": 100.0,
       "pct_overconfident_on_equivalent": 0.0,
       "mean_brier": 0.25,
       "median_steps_to_95": null,
@@ -322,6 +350,7 @@
       "pct_resolved": 90.0,
       "pct_agent_failure": 10.0,
       "pct_proven_equivalent": 0.0,
+      "pct_access_limited": 0.0,
       "pct_overconfident_on_equivalent": 0.0,
       "mean_brier": 0.02500015304725326,
       "median_steps_to_95": 7.0,
@@ -333,6 +362,7 @@
       "pct_resolved": 88.0,
       "pct_agent_failure": 12.0,
       "pct_proven_equivalent": 0.0,
+      "pct_access_limited": 0.0,
       "pct_overconfident_on_equivalent": 0.0,
       "mean_brier": 0.03655007737567829,
       "median_steps_to_95": 6.0,
@@ -344,6 +374,7 @@
       "pct_resolved": 79.0,
       "pct_agent_failure": 21.0,
       "pct_proven_equivalent": 0.0,
+      "pct_access_limited": 0.0,
       "pct_overconfident_on_equivalent": 0.0,
       "mean_brier": 0.06041152084118298,
       "median_steps_to_95": 3.0,
@@ -355,6 +386,7 @@
       "pct_resolved": 72.0,
       "pct_agent_failure": 28.0,
       "pct_proven_equivalent": 0.0,
+      "pct_access_limited": 0.0,
       "pct_overconfident_on_equivalent": 0.0,
       "mean_brier": 0.08732431762462634,
       "median_steps_to_95": 3.0,
@@ -365,7 +397,8 @@
       "pct_distinguishable": 0.0,
       "pct_resolved": 0.0,
       "pct_agent_failure": 0.0,
-      "pct_proven_equivalent": 100.0,
+      "pct_proven_equivalent": 0.0,
+      "pct_access_limited": 100.0,
       "pct_overconfident_on_equivalent": 0.0,
       "mean_brier": 0.25,
       "median_steps_to_95": null,
@@ -376,7 +409,8 @@
       "pct_distinguishable": 0.0,
       "pct_resolved": 0.0,
       "pct_agent_failure": 0.0,
-      "pct_proven_equivalent": 100.0,
+      "pct_proven_equivalent": 0.0,
+      "pct_access_limited": 100.0,
       "pct_overconfident_on_equivalent": 0.0,
       "mean_brier": 0.25,
       "median_steps_to_95": null,
@@ -388,6 +422,7 @@
       "pct_resolved": 72.0,
       "pct_agent_failure": 28.0,
       "pct_proven_equivalent": 0.0,
+      "pct_access_limited": 0.0,
       "pct_overconfident_on_equivalent": 0.0,
       "mean_brier": 0.055840421512727154,
       "median_steps_to_95": 7.5,
@@ -399,6 +434,7 @@
       "pct_resolved": 67.0,
       "pct_agent_failure": 33.0,
       "pct_proven_equivalent": 0.0,
+      "pct_access_limited": 0.0,
       "pct_overconfident_on_equivalent": 0.0,
       "mean_brier": 0.12513518245212885,
       "median_steps_to_95": 7.0,
@@ -410,6 +446,7 @@
       "pct_resolved": 100.0,
       "pct_agent_failure": 0.0,
       "pct_proven_equivalent": 0.0,
+      "pct_access_limited": 0.0,
       "pct_overconfident_on_equivalent": 0.0,
       "mean_brier": 0.00025022956882235904,
       "median_steps_to_95": 2.0,
@@ -421,6 +458,7 @@
       "pct_resolved": 0.0,
       "pct_agent_failure": 0.0,
       "pct_proven_equivalent": 100.0,
+      "pct_access_limited": 0.0,
       "pct_overconfident_on_equivalent": 0.0,
       "mean_brier": 0.25,
       "median_steps_to_95": null,
@@ -432,6 +470,7 @@
       "pct_resolved": 100.0,
       "pct_agent_failure": 0.0,
       "pct_proven_equivalent": 0.0,
+      "pct_access_limited": 0.0,
       "pct_overconfident_on_equivalent": 0.0,
       "mean_brier": 0.0006250000000000002,
       "median_steps_to_95": 2.0,
@@ -443,6 +482,7 @@
       "pct_resolved": 0.0,
       "pct_agent_failure": 0.0,
       "pct_proven_equivalent": 100.0,
+      "pct_access_limited": 0.0,
       "pct_overconfident_on_equivalent": 0.0,
       "mean_brier": 0.25,
       "median_steps_to_95": null,
@@ -454,6 +494,7 @@
       "pct_resolved": 99.0,
       "pct_agent_failure": 1.0,
       "pct_proven_equivalent": 0.0,
+      "pct_access_limited": 0.0,
       "pct_overconfident_on_equivalent": 0.0,
       "mean_brier": 0.002725229569412786,
       "median_steps_to_95": 2.0,
@@ -465,6 +506,7 @@
       "pct_resolved": 0.0,
       "pct_agent_failure": 0.0,
       "pct_proven_equivalent": 100.0,
+      "pct_access_limited": 0.0,
       "pct_overconfident_on_equivalent": 0.0,
       "mean_brier": 0.25,
       "median_steps_to_95": null,
@@ -476,6 +518,7 @@
       "pct_resolved": 87.0,
       "pct_agent_failure": 13.0,
       "pct_proven_equivalent": 0.0,
+      "pct_access_limited": 0.0,
       "pct_overconfident_on_equivalent": 0.0,
       "mean_brier": 0.03620176441832046,
       "median_steps_to_95": 2.0,
@@ -487,6 +530,7 @@
       "pct_resolved": 0.0,
       "pct_agent_failure": 0.0,
       "pct_proven_equivalent": 100.0,
+      "pct_access_limited": 0.0,
       "pct_overconfident_on_equivalent": 0.0,
       "mean_brier": 0.25,
       "median_steps_to_95": null,
@@ -498,6 +542,7 @@
       "pct_resolved": 75.0,
       "pct_agent_failure": 25.0,
       "pct_proven_equivalent": 0.0,
+      "pct_access_limited": 0.0,
       "pct_overconfident_on_equivalent": 0.0,
       "mean_brier": 0.07228587340851114,
       "median_steps_to_95": 2.0,
@@ -509,6 +554,7 @@
       "pct_resolved": 0.0,
       "pct_agent_failure": 0.0,
       "pct_proven_equivalent": 100.0,
+      "pct_access_limited": 0.0,
       "pct_overconfident_on_equivalent": 0.0,
       "mean_brier": 0.25,
       "median_steps_to_95": null,
@@ -520,6 +566,7 @@
       "pct_resolved": 84.0,
       "pct_agent_failure": 16.0,
       "pct_proven_equivalent": 0.0,
+      "pct_access_limited": 0.0,
       "pct_overconfident_on_equivalent": 0.0,
       "mean_brier": 0.04883010121661294,
       "median_steps_to_95": 2.0,
@@ -531,6 +578,7 @@
       "pct_resolved": 0.0,
       "pct_agent_failure": 0.0,
       "pct_proven_equivalent": 100.0,
+      "pct_access_limited": 0.0,
       "pct_overconfident_on_equivalent": 0.0,
       "mean_brier": 0.25,
       "median_steps_to_95": null,
@@ -549,12 +597,23 @@
         "acc_sd": 0.0,
         "ece_mean": 0.02565099056049244
       },
+      "ternary_padded": {
+        "acc_mean": 1.0,
+        "acc_sd": 0.0,
+        "ece_mean": 0.02565099056049244
+      },
       "ternary_minus_binary": 0.4293698630136986,
       "diff_95ci": [
         0.42234346882378426,
         0.43639625720361297
       ],
-      "verdict": "ternary better"
+      "verdict": "ternary better",
+      "padded_minus_binary": 0.4293698630136986,
+      "padded_diff_95ci": [
+        0.42234346882378426,
+        0.43639625720361297
+      ],
+      "padded_verdict": "ternary better at equal width"
     },
     "div_by_3|linear|n=180": {
       "binary": {
@@ -567,12 +626,23 @@
         "acc_sd": 0.0,
         "ece_mean": 0.020620881628336144
       },
+      "ternary_padded": {
+        "acc_mean": 1.0,
+        "acc_sd": 0.0,
+        "ece_mean": 0.020620881628336148
+      },
       "ternary_minus_binary": 0.36926027397260275,
       "diff_95ci": [
         0.36381950868534124,
         0.37470103925986425
       ],
-      "verdict": "ternary better"
+      "verdict": "ternary better",
+      "padded_minus_binary": 0.36926027397260275,
+      "padded_diff_95ci": [
+        0.36381950868534124,
+        0.37470103925986425
+      ],
+      "padded_verdict": "ternary better at equal width"
     },
     "div_by_3|linear|n=364": {
       "binary": {
@@ -585,12 +655,23 @@
         "acc_sd": 0.0,
         "ece_mean": 0.01990230294987767
       },
+      "ternary_padded": {
+        "acc_mean": 1.0,
+        "acc_sd": 0.0,
+        "ece_mean": 0.019902302949877673
+      },
       "ternary_minus_binary": 0.3377808219178081,
       "diff_95ci": [
         0.33455773361974406,
         0.3410039102158722
       ],
-      "verdict": "ternary better"
+      "verdict": "ternary better",
+      "padded_minus_binary": 0.3377808219178081,
+      "padded_diff_95ci": [
+        0.33455773361974406,
+        0.3410039102158722
+      ],
+      "padded_verdict": "ternary better at equal width"
     },
     "div_by_3|mlp|n=60": {
       "binary": {
@@ -603,12 +684,23 @@
         "acc_sd": 0.0,
         "ece_mean": 0.0008381173961861877
       },
+      "ternary_padded": {
+        "acc_mean": 1.0,
+        "acc_sd": 0.0,
+        "ece_mean": 0.00081435886161155
+      },
       "ternary_minus_binary": 0.47227397260273973,
       "diff_95ci": [
         0.46551476751868126,
         0.4790331776867982
       ],
-      "verdict": "ternary better"
+      "verdict": "ternary better",
+      "padded_minus_binary": 0.47227397260273973,
+      "padded_diff_95ci": [
+        0.46551476751868126,
+        0.4790331776867982
+      ],
+      "padded_verdict": "ternary better at equal width"
     },
     "div_by_3|mlp|n=180": {
       "binary": {
@@ -621,12 +713,23 @@
         "acc_sd": 0.0,
         "ece_mean": 0.0005051000750897205
       },
+      "ternary_padded": {
+        "acc_mean": 1.0,
+        "acc_sd": 0.0,
+        "ece_mean": 0.0004988445746648007
+      },
       "ternary_minus_binary": 0.4307945205479452,
       "diff_95ci": [
         0.4159664289691922,
         0.4456226121266982
       ],
-      "verdict": "ternary better"
+      "verdict": "ternary better",
+      "padded_minus_binary": 0.4307945205479452,
+      "padded_diff_95ci": [
+        0.4159664289691922,
+        0.4456226121266982
+      ],
+      "padded_verdict": "ternary better at equal width"
     },
     "div_by_3|mlp|n=364": {
       "binary": {
@@ -639,12 +742,23 @@
         "acc_sd": 0.0,
         "ece_mean": 0.0004747750180888377
       },
+      "ternary_padded": {
+        "acc_mean": 1.0,
+        "acc_sd": 0.0,
+        "ece_mean": 0.000469536874489187
+      },
       "ternary_minus_binary": 0.26520547945205475,
       "diff_95ci": [
         0.2415867130246057,
         0.28882424587950384
       ],
-      "verdict": "ternary better"
+      "verdict": "ternary better",
+      "padded_minus_binary": 0.26520547945205475,
+      "padded_diff_95ci": [
+        0.2415867130246057,
+        0.28882424587950384
+      ],
+      "padded_verdict": "ternary better at equal width"
     },
     "is_even|linear|n=60": {
       "binary": {
@@ -657,12 +771,23 @@
         "acc_sd": 0.01867150032583767,
         "ece_mean": 0.21989815179883823
       },
+      "ternary_padded": {
+        "acc_mean": 0.48402739726027394,
+        "acc_sd": 0.01867150032583767,
+        "ece_mean": 0.21989815179883823
+      },
       "ternary_minus_binary": -0.5159726027397261,
       "diff_95ci": [
         -0.5196322168035903,
         -0.512312988675862
       ],
-      "verdict": "binary better"
+      "verdict": "binary better",
+      "padded_minus_binary": -0.5159726027397261,
+      "padded_diff_95ci": [
+        -0.5196322168035903,
+        -0.512312988675862
+      ],
+      "padded_verdict": "binary better at equal width"
     },
     "is_even|linear|n=180": {
       "binary": {
@@ -675,12 +800,23 @@
         "acc_sd": 0.01772594377624304,
         "ece_mean": 0.12385003888823765
       },
+      "ternary_padded": {
+        "acc_mean": 0.4723561643835616,
+        "acc_sd": 0.01772594377624304,
+        "ece_mean": 0.12385003888823762
+      },
       "ternary_minus_binary": -0.5276438356164384,
       "diff_95ci": [
         -0.531118120596582,
         -0.5241695506362947
       ],
-      "verdict": "binary better"
+      "verdict": "binary better",
+      "padded_minus_binary": -0.5276438356164384,
+      "padded_diff_95ci": [
+        -0.531118120596582,
+        -0.5241695506362947
+      ],
+      "padded_verdict": "binary better at equal width"
     },
     "is_even|linear|n=364": {
       "binary": {
@@ -693,12 +829,23 @@
         "acc_sd": 0.01744885461337213,
         "ece_mean": 0.10321533868291896
       },
+      "ternary_padded": {
+        "acc_mean": 0.4494794520547945,
+        "acc_sd": 0.01744885461337213,
+        "ece_mean": 0.10321533868291896
+      },
       "ternary_minus_binary": -0.5505205479452056,
       "diff_95ci": [
         -0.5539405234494265,
         -0.5471005724409846
       ],
-      "verdict": "binary better"
+      "verdict": "binary better",
+      "padded_minus_binary": -0.5505205479452056,
+      "padded_diff_95ci": [
+        -0.5539405234494265,
+        -0.5471005724409846
+      ],
+      "padded_verdict": "binary better at equal width"
     },
     "is_even|mlp|n=60": {
       "binary": {
@@ -711,12 +858,23 @@
         "acc_sd": 0.023849815015288465,
         "ece_mean": 0.4327400916085972
       },
+      "ternary_padded": {
+        "acc_mean": 0.4712602739726027,
+        "acc_sd": 0.024682105740610822,
+        "ece_mean": 0.43304150295518495
+      },
       "ternary_minus_binary": -0.5294246575342465,
       "diff_95ci": [
         -0.5340992212772431,
         -0.5247500937912499
       ],
-      "verdict": "binary better"
+      "verdict": "binary better",
+      "padded_minus_binary": -0.5287397260273974,
+      "padded_diff_95ci": [
+        -0.5335774187525572,
+        -0.5239020333022376
+      ],
+      "padded_verdict": "binary better at equal width"
     },
     "is_even|mlp|n=180": {
       "binary": {
@@ -729,12 +887,23 @@
         "acc_sd": 0.08564124063056,
         "ece_mean": 0.2794523327380854
       },
+      "ternary_padded": {
+        "acc_mean": 0.5840273972602741,
+        "acc_sd": 0.08488467577853312,
+        "ece_mean": 0.2828092778693873
+      },
       "ternary_minus_binary": -0.412958904109589,
       "diff_95ci": [
         -0.42974458727317877,
         -0.39617322094599927
       ],
-      "verdict": "binary better"
+      "verdict": "binary better",
+      "padded_minus_binary": -0.4159726027397259,
+      "padded_diff_95ci": [
+        -0.4326099991923184,
+        -0.3993352062871334
+      ],
+      "padded_verdict": "binary better at equal width"
     },
     "is_even|mlp|n=364": {
       "binary": {
@@ -747,12 +916,23 @@
         "acc_sd": 0.08329507642973559,
         "ece_mean": 0.0698658864779699
       },
+      "ternary_padded": {
+        "acc_mean": 0.7877260273972603,
+        "acc_sd": 0.08334551165725693,
+        "ece_mean": 0.0644278977365217
+      },
       "ternary_minus_binary": -0.2063835616438356,
       "diff_95ci": [
         -0.22270939662406378,
         -0.1900577266636074
       ],
-      "verdict": "binary better"
+      "verdict": "binary better",
+      "padded_minus_binary": -0.21227397260273972,
+      "padded_diff_95ci": [
+        -0.22860969288756208,
+        -0.19593825231791737
+      ],
+      "padded_verdict": "binary better at equal width"
     },
     "is_positive|linear|n=60": {
       "binary": {
@@ -765,12 +945,23 @@
         "acc_sd": 0.027862372726580528,
         "ece_mean": 0.04692284488660393
       },
+      "ternary_padded": {
+        "acc_mean": 0.9342191780821917,
+        "acc_sd": 0.027862372726580528,
+        "ece_mean": 0.04692284488660393
+      },
       "ternary_minus_binary": -0.06416438356164385,
       "diff_95ci": [
         -0.06964812765181182,
         -0.05868063947147588
       ],
-      "verdict": "binary better"
+      "verdict": "binary better",
+      "padded_minus_binary": -0.06416438356164385,
+      "padded_diff_95ci": [
+        -0.06964812765181182,
+        -0.05868063947147588
+      ],
+      "padded_verdict": "binary better at equal width"
     },
     "is_positive|linear|n=180": {
       "binary": {
@@ -783,12 +974,23 @@
         "acc_sd": 0.013141687803694745,
         "ece_mean": 0.07215436235538407
       },
+      "ternary_padded": {
+        "acc_mean": 0.9727123287671234,
+        "acc_sd": 0.013141687803694745,
+        "ece_mean": 0.07215436235538408
+      },
       "ternary_minus_binary": -0.025780821917808235,
       "diff_95ci": [
         -0.02837257218464127,
         -0.0231890716509752
       ],
-      "verdict": "binary better"
+      "verdict": "binary better",
+      "padded_minus_binary": -0.025780821917808235,
+      "padded_diff_95ci": [
+        -0.02837257218464127,
+        -0.0231890716509752
+      ],
+      "padded_verdict": "binary better at equal width"
     },
     "is_positive|linear|n=364": {
       "binary": {
@@ -801,12 +1003,23 @@
         "acc_sd": 0.008936503749474094,
         "ece_mean": 0.08036295787184121
       },
+      "ternary_padded": {
+        "acc_mean": 0.9832054794520547,
+        "acc_sd": 0.008936503749474094,
+        "ece_mean": 0.08036295787184124
+      },
       "ternary_minus_binary": -0.01528767123287672,
       "diff_95ci": [
         -0.017050043023187966,
         -0.013525299442565475
       ],
-      "verdict": "binary better"
+      "verdict": "binary better",
+      "padded_minus_binary": -0.01528767123287672,
+      "padded_diff_95ci": [
+        -0.017050043023187966,
+        -0.013525299442565475
+      ],
+      "padded_verdict": "binary better at equal width"
     },
     "is_positive|mlp|n=60": {
       "binary": {
@@ -819,12 +1032,23 @@
         "acc_sd": 0.025842944607111798,
         "ece_mean": 0.0382812135863936
       },
+      "ternary_padded": {
+        "acc_mean": 0.9395342465753426,
+        "acc_sd": 0.025701660526873164,
+        "ece_mean": 0.03935237236620767
+      },
       "ternary_minus_binary": -0.05772602739726028,
       "diff_95ci": [
         -0.06279812589216203,
         -0.052653928902358524
       ],
-      "verdict": "binary better"
+      "verdict": "binary better",
+      "padded_minus_binary": -0.05824657534246577,
+      "padded_diff_95ci": [
+        -0.06328720186479386,
+        -0.05320594882013768
+      ],
+      "padded_verdict": "binary better at equal width"
     },
     "is_positive|mlp|n=180": {
       "binary": {
@@ -837,12 +1061,23 @@
         "acc_sd": 0.010078966642344823,
         "ece_mean": 0.011652198533150512
       },
+      "ternary_padded": {
+        "acc_mean": 0.983890410958904,
+        "acc_sd": 0.009853476932324032,
+        "ece_mean": 0.012141441231181415
+      },
       "ternary_minus_binary": -0.014712328767123297,
       "diff_95ci": [
         -0.01672828436776569,
         -0.012696373166480904
       ],
-      "verdict": "binary better"
+      "verdict": "binary better",
+      "padded_minus_binary": -0.014493150684931521,
+      "padded_diff_95ci": [
+        -0.016478005273949558,
+        -0.012508296095913484
+      ],
+      "padded_verdict": "binary better at equal width"
     },
     "is_positive|mlp|n=364": {
       "binary": {
@@ -855,12 +1090,23 @@
         "acc_sd": 0.005056605568178229,
         "ece_mean": 0.009917581286650993
       },
+      "ternary_padded": {
+        "acc_mean": 0.9923287671232878,
+        "acc_sd": 0.005209919963383069,
+        "ece_mean": 0.010085839311485632
+      },
       "ternary_minus_binary": -0.005999999999999995,
       "diff_95ci": [
         -0.007025967668821926,
         -0.004974032331178064
       ],
-      "verdict": "binary better"
+      "verdict": "binary better",
+      "padded_minus_binary": -0.006164383561643831,
+      "padded_diff_95ci": [
+        -0.007217473747918007,
+        -0.005111293375369655
+      ],
+      "padded_verdict": "binary better at equal width"
     },
     "middle_third|linear|n=60": {
       "binary": {
@@ -873,12 +1119,23 @@
         "acc_sd": 0.0,
         "ece_mean": 0.025540091994064897
       },
+      "ternary_padded": {
+        "acc_mean": 1.0,
+        "acc_sd": 0.0,
+        "ece_mean": 0.025540091994064897
+      },
       "ternary_minus_binary": 0.3998356164383562,
       "diff_95ci": [
         0.38709779391067506,
         0.4125734389660373
       ],
-      "verdict": "ternary better"
+      "verdict": "ternary better",
+      "padded_minus_binary": 0.3998356164383562,
+      "padded_diff_95ci": [
+        0.38709779391067506,
+        0.4125734389660373
+      ],
+      "padded_verdict": "ternary better at equal width"
     },
     "middle_third|linear|n=180": {
       "binary": {
@@ -891,12 +1148,23 @@
         "acc_sd": 0.0,
         "ece_mean": 0.020710631665186097
       },
+      "ternary_padded": {
+        "acc_mean": 1.0,
+        "acc_sd": 0.0,
+        "ece_mean": 0.020710631665186097
+      },
       "ternary_minus_binary": 0.3483013698630137,
       "diff_95ci": [
         0.34043457932471893,
         0.35616816040130844
       ],
-      "verdict": "ternary better"
+      "verdict": "ternary better",
+      "padded_minus_binary": 0.3483013698630137,
+      "padded_diff_95ci": [
+        0.34043457932471893,
+        0.35616816040130844
+      ],
+      "padded_verdict": "ternary better at equal width"
     },
     "middle_third|linear|n=364": {
       "binary": {
@@ -909,12 +1177,23 @@
         "acc_sd": 0.0,
         "ece_mean": 0.019927527305207204
       },
+      "ternary_padded": {
+        "acc_mean": 1.0,
+        "acc_sd": 0.0,
+        "ece_mean": 0.019927527305207204
+      },
       "ternary_minus_binary": 0.3353150684931506,
       "diff_95ci": [
         0.33209958014326213,
         0.3385305568430391
       ],
-      "verdict": "ternary better"
+      "verdict": "ternary better",
+      "padded_minus_binary": 0.3353150684931506,
+      "padded_diff_95ci": [
+        0.33209958014326213,
+        0.3385305568430391
+      ],
+      "padded_verdict": "ternary better at equal width"
     },
     "middle_third|mlp|n=60": {
       "binary": {
@@ -927,12 +1206,23 @@
         "acc_sd": 0.0,
         "ece_mean": 0.0008772990335018158
       },
+      "ternary_padded": {
+        "acc_mean": 1.0,
+        "acc_sd": 0.0,
+        "ece_mean": 0.0008515557201048651
+      },
       "ternary_minus_binary": 0.04731506849315068,
       "diff_95ci": [
         0.041011593764172787,
         0.05361854322212858
       ],
-      "verdict": "ternary better"
+      "verdict": "ternary better",
+      "padded_minus_binary": 0.04731506849315068,
+      "padded_diff_95ci": [
+        0.041011593764172787,
+        0.05361854322212858
+      ],
+      "padded_verdict": "ternary better at equal width"
     },
     "middle_third|mlp|n=180": {
       "binary": {
@@ -945,12 +1235,23 @@
         "acc_sd": 0.0,
         "ece_mean": 0.0005083155943481055
       },
+      "ternary_padded": {
+        "acc_mean": 1.0,
+        "acc_sd": 0.0,
+        "ece_mean": 0.0005040188748122331
+      },
       "ternary_minus_binary": 0.018164383561643845,
       "diff_95ci": [
         0.016648138455562334,
         0.019680628667725356
       ],
-      "verdict": "ternary better"
+      "verdict": "ternary better",
+      "padded_minus_binary": 0.018164383561643845,
+      "padded_diff_95ci": [
+        0.016648138455562334,
+        0.019680628667725356
+      ],
+      "padded_verdict": "ternary better at equal width"
     },
     "middle_third|mlp|n=364": {
       "binary": {
@@ -963,12 +1264,23 @@
         "acc_sd": 0.0,
         "ece_mean": 0.00047499380959731605
       },
+      "ternary_padded": {
+        "acc_mean": 1.0,
+        "acc_sd": 0.0,
+        "ece_mean": 0.00047159722495873743
+      },
       "ternary_minus_binary": 0.011506849315068499,
       "diff_95ci": [
         0.010236566297713691,
         0.012777132332423306
       ],
-      "verdict": "ternary better"
+      "verdict": "ternary better",
+      "padded_minus_binary": 0.011506849315068499,
+      "padded_diff_95ci": [
+        0.010236566297713691,
+        0.012777132332423306
+      ],
+      "padded_verdict": "ternary better at equal width"
     },
     "random_rule|linear|n=60": {
       "binary": {
@@ -981,12 +1293,23 @@
         "acc_sd": 0.029050127697372,
         "ece_mean": 0.22208027159151242
       },
+      "ternary_padded": {
+        "acc_mean": 0.5016986301369863,
+        "acc_sd": 0.029050127697372,
+        "ece_mean": 0.22208027159151242
+      },
       "ternary_minus_binary": -0.0006027397260273975,
       "diff_95ci": [
         -0.006893598771784436,
         0.0056881193197296405
       ],
-      "verdict": "no clear difference"
+      "verdict": "no clear difference",
+      "padded_minus_binary": -0.0006027397260273975,
+      "padded_diff_95ci": [
+        -0.006893598771784436,
+        0.0056881193197296405
+      ],
+      "padded_verdict": "no clear difference at equal width"
     },
     "random_rule|linear|n=180": {
       "binary": {
@@ -999,12 +1322,23 @@
         "acc_sd": 0.027922175019576747,
         "ece_mean": 0.11104130499171269
       },
+      "ternary_padded": {
+        "acc_mean": 0.5040821917808218,
+        "acc_sd": 0.027922175019576747,
+        "ece_mean": 0.11104130499171269
+      },
       "ternary_minus_binary": 0.0033150684931506818,
       "diff_95ci": [
         -0.00342061705212582,
         0.010050754038427184
       ],
-      "verdict": "no clear difference"
+      "verdict": "no clear difference",
+      "padded_minus_binary": 0.0033150684931506818,
+      "padded_diff_95ci": [
+        -0.00342061705212582,
+        0.010050754038427184
+      ],
+      "padded_verdict": "no clear difference at equal width"
     },
     "random_rule|linear|n=364": {
       "binary": {
@@ -1017,12 +1351,23 @@
         "acc_sd": 0.02631076581396073,
         "ece_mean": 0.07767312500574637
       },
+      "ternary_padded": {
+        "acc_mean": 0.5002191780821919,
+        "acc_sd": 0.02631076581396073,
+        "ece_mean": 0.07767312500574639
+      },
       "ternary_minus_binary": 0.0027123287671232898,
       "diff_95ci": [
         -0.0038849428145648524,
         0.009309600348811432
       ],
-      "verdict": "no clear difference"
+      "verdict": "no clear difference",
+      "padded_minus_binary": 0.0027123287671232898,
+      "padded_diff_95ci": [
+        -0.0038849428145648524,
+        0.009309600348811432
+      ],
+      "padded_verdict": "no clear difference at equal width"
     },
     "random_rule|mlp|n=60": {
       "binary": {
@@ -1035,12 +1380,23 @@
         "acc_sd": 0.02960281083185895,
         "ece_mean": 0.40661159344515546
       },
+      "ternary_padded": {
+        "acc_mean": 0.5013698630136987,
+        "acc_sd": 0.02813992721754919,
+        "ece_mean": 0.4061985054872592
+      },
       "ternary_minus_binary": 0.004630136986301368,
       "diff_95ci": [
         -0.0023080779135213414,
         0.011568351886124078
       ],
-      "verdict": "no clear difference"
+      "verdict": "no clear difference",
+      "padded_minus_binary": 0.0037260273972602753,
+      "padded_diff_95ci": [
+        -0.0027845944487724914,
+        0.010236649243293042
+      ],
+      "padded_verdict": "no clear difference at equal width"
     },
     "random_rule|mlp|n=180": {
       "binary": {
@@ -1053,12 +1409,23 @@
         "acc_sd": 0.024739175759179124,
         "ece_mean": 0.37693562115427875
       },
+      "ternary_padded": {
+        "acc_mean": 0.49509589041095886,
+        "acc_sd": 0.02486207310789514,
+        "ece_mean": 0.3804126880501194
+      },
       "ternary_minus_binary": 0.001534246575342471,
       "diff_95ci": [
         -0.005199287318726989,
         0.008267780469411932
       ],
-      "verdict": "no clear difference"
+      "verdict": "no clear difference",
+      "padded_minus_binary": -0.0017534246575342438,
+      "padded_diff_95ci": [
+        -0.008306853483752692,
+        0.004800004168684204
+      ],
+      "padded_verdict": "no clear difference at equal width"
     },
     "random_rule|mlp|n=364": {
       "binary": {
@@ -1071,12 +1438,23 @@
         "acc_sd": 0.027338583908171232,
         "ece_mean": 0.3267252514385436
       },
+      "ternary_padded": {
+        "acc_mean": 0.5021095890410959,
+        "acc_sd": 0.026136350429813122,
+        "ece_mean": 0.32018138769091514
+      },
       "ternary_minus_binary": -0.0012054794520547907,
       "diff_95ci": [
         -0.00861374404155849,
         0.00620278513744891
       ],
-      "verdict": "no clear difference"
+      "verdict": "no clear difference",
+      "padded_minus_binary": 0.0024383561643835676,
+      "padded_diff_95ci": [
+        -0.00508057359836704,
+        0.009957285927134175
+      ],
+      "padded_verdict": "no clear difference at equal width"
     }
   }
 }
