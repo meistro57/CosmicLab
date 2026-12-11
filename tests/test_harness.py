@@ -102,7 +102,45 @@ def test_prior_canary_catches_the_imbalance_lens_error():
 
     rows = cl.run_s01(seeds=2, sample_sizes=(364,))
     assert cl.prior_canary(rows)["passed"], cl.prior_canary(rows)
-    assert cl.prior_canary_selftest(rows)["passed"], cl.prior_canary_selftest(rows)
+    st = cl.prior_canary_selftest(rows)
+    assert st["passed"], st
+    # every case must exist and fail; an empty or shrunken suite is a false green
+    assert len(st["cases"]) >= 6, st["cases"]
+    kinds = {c["kind"] for c in st["cases"]}
+    assert kinds == {"row", "expected"}, kinds
+
+
+def test_gate_bites_on_a_real_leak():
+    """A +0.10 shift in mean_prob on a null cell must fail the canary.
+
+    This is the claim Grommet measured against the previous version and found
+    false: the old pooled floor swallowed it. Pinned here so it cannot regress.
+    """
+    rows = cl.run_s01(seeds=2, sample_sizes=(364,))
+    assert cl.prior_canary(rows)["passed"]
+    for r in rows:
+        if r["task"] == "labels_p25" and r["encoding"] == "shuffled":
+            r["mean_prob"] = r["mean_prob"] + 0.10
+    assert not cl.prior_canary(rows)["passed"]
+
+
+def test_null_mlp_is_uncalibrated_not_biased():
+    """Pins WHY accuracy is not gated against the prior on a null cell.
+
+    Grommet's diagnostic, measured: the MLP learns the base rate and thresholds
+    at 0.5, so its predicted-positive rate tracks the true rate (within a
+    rounding of the 0.5 cut) rather than the prior. Its accuracy is therefore
+    structurally below the prior for a correct model. If this ever stops being
+    true, the reason for dropping the accuracy gate has changed and the gate
+    should be revisited rather than silently inherited.
+    """
+    rows = cl.run_s01(seeds=2, sample_sizes=(364,))
+    cells = [r for r in rows if r["task"] == "labels_p25"
+             and r["encoding"] == "shuffled" and r["learner"] == "mlp"]
+    assert cells
+    for r in cells:
+        assert r["mean_prob"] < r["majority_prior"], r
+        assert abs(r["pred_rate"] - (1 - r["majority_prior"])) < 0.12, r
 
 
 def test_score_emits_majority_prior():

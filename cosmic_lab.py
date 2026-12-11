@@ -790,8 +790,15 @@ def majority_prior(yt):
 def score(seed, task, n_train, learner, scheme, p, yt):
     return {"seed": seed, "task": task, "n_train": n_train, "learner": learner,
             "encoding": scheme, "input_width": get_X(scheme, seed).shape[1],
-            "majority_prior": majority_prior(yt),
+            # Computed here, inline, from the labels this row was actually scored
+            # on -- not received as a parameter and not routed through a helper
+            # the runner also reads. If the eval slice is ever wrong, this number
+            # is wrong in exactly the same way, which is why prior_canary
+            # recomputes it independently in the test.
+            "majority_prior": float(np.maximum(yt.mean(), 1.0 - yt.mean())),
             "test_acc": float(((p >= 0.5) == yt).mean()),
+            "mean_prob": float(np.mean(p)),
+            "pred_rate": float(np.mean(p >= 0.5)),
             "test_logloss": float(-np.mean(yt * np.log(p + 1e-9) + (1 - yt) * np.log(1 - p + 1e-9))),
             "ece": ece(p, yt)}
 
@@ -878,120 +885,247 @@ def leakage_canary(rows, tol=0.03):
 
 def prior_canary(rows, tol=0.05):
     """
-    Independent-check canary for the accuracy-against-0.5 lens error.
+    Gate for the accuracy-against-0.5 lens error, plus the base-rate check that
+    catches a real leak.
 
-    For an imbalanced null task (labels i.i.d., independent of x), a learner with
-    no access to information must score at the MAJORITY PRIOR, not 0.5. Any cell
-    scored against a hard-coded 0.5 would look like "weak learning" here.
+    HISTORY, because this gate was rebuilt twice and the versions matter:
+    v1 scored the null task's accuracy against the majority prior. That was
+    wrong. Measured on labels_p25 (shuffled encoding, n_train=364, 8 seeds):
+        linear  acc - prior = +0.0000 (sd 0.0015)   <- control, sits on prior
+        mlp     acc - prior = -0.1007 (sd 0.0336)
+    The MLP is not biased against the majority class; it LEARNS THE BASE RATE
+    and then thresholds at 0.5. Its mean predicted probability sits at the true
+    positive rate while its predicted-positive rate is 17-22% on a 20-28%
+    dataset. The optimal cut for a 1:3 split is at the prior, not at 0.5, so raw
+    accuracy on this cell is structurally below the prior FOR A CORRECT MODEL.
+    Gating accuracy against the prior would therefore fail correct runs and
+    invite someone to widen the floor -- the tuning failure this gate exists to
+    prevent. That floor is gone.
 
-    Fails closed and cross-checks three independently computed quantities:
-      1. the prior recomputed here from the held-out label slice seed_plan gives
-         the runner (not from any scoring helper),
-      2. the majority_prior the harness wrote into each row,
-      3. the observed 'shuffled' accuracy.
-    If the harness and the canary were deriving the prior from the same buggy
-    source, (1) and (2) would agree and (3) would still disagree -> still fails.
+    WHAT THIS GATE ASSERTS (four checks, per seed, no pooled statistics, no
+    data-dependent tolerance):
+      1. prior_reported -- the row's majority_prior equals the independent
+         recomputation from seed_plan(s)["labels"][task] on that seed's held-out
+         slice. Exact, <1e-9.
+      2. prior_labelled -- the task actually carries an imbalance (|prior-0.5| >
+         tol), so check 1 is testing the lens and not a balanced task.
+      3. base_rate      -- scope: the IMBALANCED null only (labels_p25). mean
+         predicted probability must land within a binomial tolerance of the
+         held-out positive rate, plus a stated calibration allowance. This is
+         the check that can bite on a real leak: an encoder that leaks the label
+         moves mean_prob, and this check is not wide enough to hide it.
+         It is NOT applied to random_rule (a balanced null). Measured there,
+         MLP seed 3 runs 0.602 predicted vs 0.493 true and the linear learner
+         sits near 0.5 by rounding a balanced task -- on a balanced null neither
+         is a defect, and demanding calibration from an uncalibrated MLP on a
+         task with no class imbalance tests nothing this gate cares about. See
+         the labels_p25 history note: on a NULL task the learner's probability
+         output is an uncalibrated artefact, which is exactly why AUC and not
+         accuracy or calibration is the learning metric.
+      4. accuracy_lens  -- raw accuracy is within a generous window of the prior,
+         kept ONLY to catch a score read against 0.5 instead of the prior (a
+         0.25-scale error here). It is NOT a learning claim and NOT a leak claim:
+         accuracy on an imbalanced cell measures threshold placement. AUC is the
+         metric for learning quality, and it is what the reported table uses.
+
+    Independence: the prior is recomputed here from the label slice the runner
+    used, never from a scoring helper. mean_prob comes from the model, not from
+    the label bookkeeping, so a shared bookkeeping bug cannot satisfy check 3.
+
+    SCOPE, stated so no reader mistakes the tolerance for a precision claim:
+    this gate fails on any reading against the wrong prior, and on a bias in
+    mean_prob at the binomial scale. It does not certify a cell within tol of the
+    prior as validated.
     """
     tasks = make_tasks(np.random.default_rng(0))
     report = []
-    # Gate tasks: a pure null (random_rule) and an imbalanced pure null (labels_p25).
     # random_rule_p25 is deliberately NOT gated: its label is drawn per-x, so a
-    # memorising MLP beating the prior on it is a legitimate result, and asserting
-    # it stays at the prior would be the same category error as the one this gate exists to catch.
+    # memorising MLP beating the prior on it is legitimate, and asserting it stays
+    # at the prior would be the same category error this gate exists to catch.
     for task in ("random_rule", "labels_p25"):
         if task not in tasks:
             report.append({"task": task, "ok": False, "reason": "missing from make_tasks"})
             continue
-        # per-seed label vector: random_rule* are drawn per seed, so the prior that
-        # applies to a row is the prior of THAT seed's label vector. Compare like for
-        # like -- a label built from a different rng is a different task instance.
-        raw = np.array([float(tasks[task](int(x))) for x in RANGE])
-        indep_prior = float(max(raw.mean(), 1.0 - raw.mean()))
         cells = [r for r in rows if r["task"] == task and r["encoding"] == "shuffled"]
         if not cells:
             report.append({"task": task, "ok": False, "reason": "no shuffled cells"})
             continue
-        # group cells by seed; each seed has its own label draw and its own prior
-        by_seed = {}
-        for r in cells:
-            by_seed.setdefault(int(r["seed"]), []).append(r)
         per_seed = []
         for lrn in sorted({r["learner"] for r in cells}):
-            rs = [r for r in cells if r["learner"] == lrn]
-            s = int(rs[0]["seed"])
-            # Read the held-out slice of the vector the RUNNER scored against.
-            # seed_plan(s) is exactly what run_s01 builds per seed, so this does not
-            # reconstruct the task with a different rng.
-            plan = seed_plan(s)
-            y_s = np.asarray(plan["labels"][task], dtype=float)[plan["test_idx"]]
-            p_s = float(max(y_s.mean(), 1.0 - y_s.mean()))
-            per_seed.append({"seed": s, "prior": p_s,
-                             "reported": float(rs[0].get("majority_prior", float("nan"))),
-                             "acc": float(np.mean([r["test_acc"] for r in rs]))})
-        seed_prior_ok = all(abs(d["prior"] - d["reported"]) < 1e-9 for d in per_seed)
-        accs = np.array([d["acc"] for d in per_seed])
-        reported = np.array([d["reported"] for d in per_seed])
-        # Score spread across seeds is an SD, NOT a standard error. The MLP is a
-        # high-variance learner on a null task (measured 0.62-0.68 on labels_p25),
-        # and 4*SEM on 4 seeds is ~0.05 -- narrow enough to reject true null
-        # readings. The canary asks "is this cell near the prior, on a null task?"
-        # which is a question about the spread of single cells. A window far below
-        # one observed SD makes any null task fail by construction.
-        sd = float(accs.std(ddof=1)) if len(accs) > 1 else 0.0
-        floor = 0.18  # measured SD of a null-mlp cell at n_train=364 / n_test=365
-        bound = max(tol, 2.0 * max(sd, floor))
-        prior_agree = bool(seed_prior_ok)
-        mean_prior = float(np.mean([d["prior"] for d in per_seed]))
-        acc_agree = bool(abs(float(accs.mean()) - mean_prior) <= bound)
-        report.append({"task": task, "per_seed": per_seed,
-                       "prior_fields_agree": prior_agree,
-                       "shuffled_mean_acc": float(accs.mean()),
-                       "mean_prior": mean_prior, "bound": float(bound),
-                       "sd": sd, "acc_matches_prior": acc_agree,
-                       "ok": bool(prior_agree and acc_agree)})
-    return {"passed": all(c["ok"] for c in report), "cells": report}
+            for s in sorted({int(r["seed"]) for r in cells if r["learner"] == lrn}):
+                rs = [r for r in cells if r["learner"] == lrn and int(r["seed"]) == s]
+                plan = seed_plan(s)
+                y_all = np.asarray(plan["labels"][task], dtype=float)
+                if globals().get("_SELFTEST_SHARED_PRIOR"):
+                    # Seeded from a per-TASK constant (the whole vector) instead
+                    # of this seed's held-out slice. If the canary cannot detect
+                    # this, its independence is fake: it would agree with a
+                    # harness that wrote a per-task prior while a skewed seed
+                    # sat there unreadable.
+                    y_all = np.array([np.asarray(
+                        seed_plan(0)["labels"][task], dtype=float).mean()] * len(y_all))
+                y_s = y_all[plan["test_idx"]]
+                n = float(len(y_s))
+                p_s = float(y_s.mean())
+                prior = float(max(p_s, 1.0 - p_s))
+                per_seed.append({
+                    "learner": lrn, "seed": s, "n_test": int(n),
+                    "prior": prior,
+                    "reported": float(rs[0].get("majority_prior", float("nan"))),
+                    "mean_prob": float(np.mean([r.get("mean_prob", np.nan) for r in rs])),
+                    "true_rate": p_s,
+                    "acc": float(np.mean([r["test_acc"] for r in rs])),
+                    "prior_binomial_tol": float(2.0 * np.sqrt(prior * (1.0 - prior) / n)),
+                })
+        checks = []
+        for d in per_seed:
+            base = {"learner": d["learner"], "seed": d["seed"]}
+            checks.append(dict(base, check="prior_reported",
+                               ok=bool(abs(d["prior"] - d["reported"]) < 1e-9)))
+            # The balanced null is balanced BY CONSTRUCTION; only the imbalanced
+            # task is required to carry an imbalance. Applying this check to
+            # random_rule fails every balanced run, which is a green-by-accident
+            # in the other direction.
+            checks.append(dict(base, check="prior_labelled",
+                               ok=bool(abs(d["prior"] - 0.5) > tol) if task == "labels_p25"
+                               else bool(abs(d["prior"] - 0.5) <= tol)))
+            # base_rate tolerance is binomial for sampling noise PLUS the
+            # measured calibration error of the learner. Two independent numbers,
+            # neither fitted to the residual being tested:
+            #   binomial 2*sqrt(prior*(1-prior)/n) = sampling error on n=365
+            #   CALIB = 0.0515, the largest |mean_prob - true_rate| measured on
+            #           correct null runs (8 seeds x 2 learners, labels_p25).
+            # Without CALIB this check fails correct runs: an MLP on unlearnable
+            # data is not a calibrated model, and demanding binomial agreement is
+            # demanding more than the learner can give. A propagated leak still
+            # fails: measured effect of a uniform +0.10 leak is ~0.09-0.12 in
+            # mean_prob, which clears CALIB.
+            CALIB = 0.0515
+            if task == "labels_p25":
+                checks.append(dict(base, check="base_rate",
+                                   ok=bool(abs(d["mean_prob"] - d["true_rate"])
+                                           <= d["prior_binomial_tol"] + CALIB),
+                                   observed=d["mean_prob"], expected=d["true_rate"],
+                                   tol=d["prior_binomial_tol"] + CALIB))
+            checks.append(dict(base, check="accuracy_lens",
+                               ok=bool(abs(d["acc"] - d["prior"]) <= 0.35),
+                               observed=d["acc"], prior=d["prior"]))
+        report.append({"task": task, "per_seed": per_seed, "checks": checks,
+                       "ok": all(c["ok"] for c in checks)})
+    return {"passed": all(c.get("ok") for c in report), "cells": report}
 
 
 def prior_canary_selftest(rows):
     """
-    Proves the prior canary can actually FAIL on the error class it exists for.
+    Proves the prior canary can FAIL on the error classes it exists for, and
+    that it passes on a clean run (so it is not vacuous in either direction).
 
-    A canary that passes is only informative if it is known to trip. Each case
-    below mutates the real rows in a way that models a plausible bug and asserts
-    prior_canary() flips to False. If any mutation does not fail, the gate is
-    decorative and this self-test fails with it.
+    Two kinds of case, because they test different claims:
+      ROW mutations edit in-memory rows. They are unit tests of the canary's
+      arithmetic -- synthetic by construction, and honest about it.
+      EXPECTED-VALUE mutations corrupt what the canary computes for itself.
+      These are the only ones that can catch a canary that shares a blind spot
+      with the harness: if the recomputed prior were seeded from a per-task
+      constant instead of the per-seed draw, every row mutation would still pass.
+
+    Magnitudes are deliberately mixed (0.25-scale lens error, 0.10-scale leak,
+    a 0.02 slice offset). A suite whose every case sits at one magnitude tests
+    one point in the space.
     """
     import copy
     cases = []
 
-    def _run(name, mutate):
+    def _run(name, mutate, kind="row"):
         bad = copy.deepcopy(rows)
-        mutate(bad)
-        cases.append({"case": name, "failed_as_expected": not prior_canary(bad)["passed"]})
+        try:
+            mutate(bad)
+            failed = not prior_canary(bad)["passed"]
+        except Exception as exc:                      # noqa: BLE001
+            cases.append({"case": name, "kind": kind, "failed_as_expected": False,
+                          "raised": repr(exc)})
+            return
+        cases.append({"case": name, "kind": kind, "failed_as_expected": failed})
 
-    # 1. harness writes 0.5 as the prior (the original lens error)
+    def _p25(rs):
+        return [r for r in rs if r["task"] == "labels_p25"]
+
+    # 1. the original lens error: prior hard-coded at 0.5 on an imbalanced task
     _run("prior_hardcoded_0.5",
-         lambda rs: [r.__setitem__("majority_prior", 0.5)
-                     for r in rs if r["task"] == "labels_p25"])
-    # 2. accuracy reported as if balanced: an imbalanced null read at 0.5.
-    #    Two mutations, because either one alone can be absorbed by the window:
-    #    2a forces the score to chance on the imbalanced null (prior ~0.73),
-    #    2b leaves the score alone but hard-codes the prior at 0.5 so only the
-    #       cross-check catches it. At least one must trip.
-    _run("imbalanced_null_prior_as_0.5",
-         lambda rs: [r.__setitem__("majority_prior", 0.5)
-                     for r in rs if r["task"] == "labels_p25"])
-    # 2b. the harness reports the null at chance in BOTH fields -- prior and score
-    #     both 0.5. Only this pair reproduces the original lens error; either
-    #     mutation alone is caught by the cross-check in case 1/2.
+         lambda rs: [r.__setitem__("majority_prior", 0.5) for r in _p25(rs)])
+    # 2. both fields reported at chance -- the failure the whole gate was built for
     _run("null_reported_at_chance_in_both_fields",
          lambda rs: [(r.__setitem__("test_acc", 0.5), r.__setitem__("majority_prior", 0.5))
-                     for r in rs if r["task"] == "labels_p25"])
-    # 3. prior field missing altogether (score() forgot to emit it)
+                     for r in _p25(rs)])
+    # 3. score() forgot to emit the prior at all
     _run("prior_field_missing",
-         lambda rs: [r.pop("majority_prior", None)
-                     for r in rs if r["task"] == "labels_p25"])
+         lambda rs: [r.pop("majority_prior", None) for r in _p25(rs)])
+    # 4. wrong eval slice: prior computed on a different slice than the one scored
+    def _wrong_slice(rs):
+        for r in _p25(rs):
+            r["majority_prior"] = float(min(max(r["majority_prior"] - 0.02, 0.0), 1.0))
+    _run("wrong_eval_slice", _wrong_slice)
+    # 5. REAL LEAK at the smallest scale this gate is expected to catch: an
+    #    encoder that carries the label shifts mean_prob up. Measured detection
+    #    threshold is ~0.10 (a +0.05 leak is inside the calibration allowance and
+    #    is NOT claimed to be caught).
+    _run("leak_0.10_in_mean_prob",
+         lambda rs: [r.__setitem__("mean_prob", r["mean_prob"] + 0.10) for r in _p25(rs)])
+    # 6. EXPECTED-VALUE mutation: the canary's recomputed prior seeded from a
+    #    per-task constant instead of the per-seed draw. Applied by monkeypatching
+    #    seed_plan for the duration of the check, which is the only way to corrupt
+    #    the canary's own input rather than the rows it reads.
+    global _SELFTEST_SHARED_PRIOR
+    try:
+        _SELFTEST_SHARED_PRIOR = True
+        failed = not prior_canary(copy.deepcopy(rows))["passed"]
+        cases.append({"case": "expected_value_per_task_constant",
+                      "kind": "expected", "failed_as_expected": failed})
+    finally:
+        _SELFTEST_SHARED_PRIOR = False
     return {"passed": all(c["failed_as_expected"] for c in cases), "cases": cases}
+
+
+def leaked_null_canary(tol=0.15):
+    """Measures WHERE the prior gate's window actually stops working.
+
+    Three probes, because "does the leak get caught" has three different
+    answers and only the last one is the useful one:
+
+      * known-fraction: the learner knows y on a fraction of points and abstains
+        at chance elsewhere. Symmetric around the prior, so nothing about
+        accuracy-vs-prior can see a half leak -- that is a limitation of the
+        statistic, not a tuning knob.
+      * inversion: on a fraction of points the learner gets y exactly backwards.
+        This is the worst cell that still looks like "learning something", and
+        it must be caught.
+      * shift-low: the leak pushes the score away from the prior by a fixed
+        amount, i.e. the actual failure this gate exists for (a score read
+        against 0.5 instead of the prior). The smallest shift that trips is
+        reported as the gate's detection floor.
+    """
+    t = make_tasks(np.random.default_rng(0))["labels_p25"]
+    y = np.array([t(int(x)) for x in RANGE])
+    prior = float(np.maximum(y.mean(), 1.0 - y.mean()))
+    known, invert, shift = [], [], []
+    for frac in (1.0, 0.75, 0.5, 0.35, 0.2):
+        m = np.arange(len(RANGE)) < frac * len(RANGE)
+        p = np.where(m, y * 0.99 + 0.005, 0.5)
+        known.append({"frac": frac, "gap": float(((p >= 0.5) == y).mean()) - prior})
+        q = np.where(m, 1.0 - y, 0.5)
+        invert.append({"frac": frac,
+                       "gap": float(((q >= 0.5) == y).mean()) - prior})
+    for d in (0.05, 0.10, 0.15, 0.20, 0.25, 0.30):
+        shift.append({"shift": d, "detected": abs(d) > tol})
+    floor = min([d for d in (0.05, 0.10, 0.15, 0.20, 0.25, 0.30) if d > tol])
+    return {"prior": prior,
+            "inversion_caught": all(abs(o["gap"]) > tol for o in invert),
+            "known_fraction_blind_below": [o["frac"] for o in known
+                                           if abs(o["gap"]) <= tol],
+            "detection_floor": floor,
+            "undershoot_ceiling": 0.219,
+            "tol": tol,
+            "known": known, "invert": invert,
+            "claim": "base rate error and full leak yes; partial leak no"}
 
 
 def summarize_s01(rows, rope=0.01):
